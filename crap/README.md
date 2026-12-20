@@ -20,5 +20,6 @@ CRAP is directed by its human maintainer, who set its objectives, names, compone
 | [CRAP-0008: Store records as Markdown with a strict front-matter subset](decisions/CRAP-0008-record-format.md) | accepted | agent, under delegation |
 | [CRAP-0009: Attribute contributions in records, not in commit messages](decisions/CRAP-0009-attribution-in-records-not-commits.md) | proposed | not yet decided |
 | [CRAP-0010: Build the reference tooling on Node.js with no dependencies](decisions/CRAP-0010-zero-dependency-node-tooling.md) | accepted | agent, under delegation |
+| [CRAP-0011: License code under MIT, documentation under CC BY 4.0 and templates under CC0](decisions/CRAP-0011-licence.md) | accepted | maintainer |
 
 Open proposals, challenges and evidence: run `node bin/crap.mjs list` from the repository root.

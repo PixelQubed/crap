@@ -12,3 +12,4 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Templates for the five record types and the four disclosure levels.
 - Methodology, architecture, CLI design, harness integration and prior-art documents.
 - CRAP's own founding records, and a clearly fictional example project.
+- Licences: MIT for code, CC BY 4.0 for documentation and records, CC0 1.0 for templates, schemas and examples.

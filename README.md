@@ -43,11 +43,21 @@ Records live in a project's `crap/` folder as Markdown with a small front-matter
 
 ## Status
 
-Pre-release (0.1.0). The specification, templates, schema and record checker exist. Disclosure generation, information filtering and harness integrations are planned; see the [roadmap](ROADMAP.md). No licence has been chosen yet, so the project is not yet open for reuse.
+Pre-release (0.1.0). The specification, templates, schema and record checker exist. Disclosure generation, information filtering and harness integrations are planned; see the [roadmap](ROADMAP.md).
 
 ## How this project is made
 
 CRAP is directed by its human maintainer, who sets its objectives, decides its architecture and is responsible for every release. AI agents help with research, drafting, implementation and review, within limits the maintainer sets. CRAP is developed with CRAP: its own decisions, proposals, challenges and authority records are in [`crap/`](crap/README.md), and its first case study is itself.
+
+## Licence
+
+| Part | Licence |
+|---|---|
+| Code: `bin/`, `lib/`, `tests/` | [MIT](LICENSE) |
+| Specification, documentation and records: `docs/`, `crap/`, root Markdown | [CC BY 4.0](LICENSE-DOCS.md) |
+| Templates, schemas and examples: `templates/`, `schemas/`, `examples/` | [CC0 1.0](LICENSE-TEMPLATES.md) |
+
+The split is recorded in [CRAP-0011](crap/decisions/CRAP-0011-licence.md).
 
 ## Acknowledgements
 

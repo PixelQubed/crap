@@ -49,4 +49,4 @@ CRAP is created as an independent project with its own repository, specification
 
 ## Revisions
 
-None.
+- 2026-12-20: the owner chose the licence ([CRAP-0011](CRAP-0011-licence.md)). The remote repository is still to be decided.
