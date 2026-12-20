@@ -50,11 +50,11 @@ Claude's reasons for the details:
 ## Assumptions
 
 - "Setting up a new project" means creating a project from nothing. "Adding a new project" means bringing an existing repository, often someone else's or a shared one, into the user's environment.
-- In the default opt-out mode, the asks still apply. A new project starts opted in and the user may opt out. An added project starts opted out and the user may opt in. **This is Claude's reading of the requirement, and the owner has not confirmed it.**
+- In the default opt-out mode, the asks still apply. A new project starts opted in and the user may opt out. An added project starts opted out and the user may opt in. This was Claude's reading of the requirement. The owner confirmed it ([SIGH-0016](../sigh/SIGH-0016-integrations-let-users-opt-in-or-out.md)).
 
 ## Validation
 
-- The owner confirms or corrects the reading above.
+- Done: the owner confirmed the reading above on 20 December 2026.
 - In the plugin's tests:
   - each mode, and an explicit per-project choice that overrides it;
   - an added project with an existing `crap/` folder stays opted out until the user opts in;
@@ -62,4 +62,4 @@ Claude's reasons for the details:
 
 ## Outcome
 
-Open. Waiting on the owner's confirmation of the reading, and on the Pi pilot's trial ([PISS-0001](PISS-0001-pi-integration-design.md)).
+Open. The owner has confirmed the requirement's reading. Building it waits on the Pi pilot's trial ([PISS-0001](PISS-0001-pi-integration-design.md)), and on the owner authorising a plugin.
