@@ -1,0 +1,57 @@
+// Each rule reports its own code. Every error code that checking records can produce has a triggering case here.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { checkRecords, CODES } from '../lib/records.mjs';
+import { makeStore } from './helpers.mjs';
+
+const acceptance = (extra = {}) => ({ id: 'SIGH-0101', kind: 'acceptance', ...extra });
+const accepted = { id: 'CRAP-0101', status: 'accepted', authority: 'SIGH-0101' };
+
+// [code, records, the message that rule gives]
+const CASES = [
+  ['parse.frontmatter', [{ id: 'EV-0101', raw: 'no front matter\n' }], /a record must start with/],
+  ['schema.invalid', [{ id: 'EV-0101', colour: 'brown' }], /colour is not a recognised field/],
+  ['id.duplicate', [{ id: 'EV-0101', title: 'One' }, { id: 'EV-0101', title: 'Two' }], /duplicate id EV-0101/],
+  ['id.folder', [{ id: 'CRAP-0101', type: 'decision', file: 'piss/CRAP-0101-x.md' }], /CRAP-0101 belongs in decisions\//],
+  ['id.folder', [{ id: 'EV-0101', type: 'proposal', file: 'evidence/EV-0101-x.md' }], /type "proposal" does not match its folder/],
+  ['file.name', [{ id: 'EV-0101', file: 'evidence/EV-0199-x.md' }], /file name must start with "EV-0101-"/],
+  ['section.missing', [{ id: 'EV-0101', body: '# EV-0101\n' }], /missing section "## Claim"/],
+  ['ref.missing', [{ id: 'EV-0101', refs: ['PISS-0404'] }], /refs: PISS-0404 does not exist/],
+  ['ref.ambiguous', [{ id: 'SIGH-0101', title: 'One' }, { id: 'SIGH-0101', title: 'Two' }, { id: 'EV-0101', refs: ['SIGH-0101'] }], /refs: SIGH-0101 is ambiguous/],
+  ['ref.type', [accepted, { id: 'SIGH-0101', type: 'evidence', file: 'evidence/SIGH-0101-x.md' }], /authority: SIGH-0101 is not a SIGH record/],
+  ['ref.type', [{ id: 'PISS-0101', status: 'promoted', promoted_to: 'CRAP-0101' }, { id: 'CRAP-0101', type: 'evidence', file: 'evidence/CRAP-0101-x.md' }], /promoted_to: CRAP-0101 is not a decision/],
+  ['ref.type', [{ id: 'EV-0101', declassified_by: 'SIGH-0404' }], /declassified_by: SIGH-0404 is not a SIGH record/],
+  ['authority.missing', [{ id: 'CRAP-0101', status: 'accepted' }], /an accepted decision needs "authority:"/],
+  ['authority.revoked', [accepted, acceptance({ status: 'revoked' })], /authority: SIGH-0101 was revoked/],
+  ['authority.kind', [accepted, acceptance({ kind: 'objective' })], /SIGH-0101 is a objective; only/],
+  ['authority.kind', [{ id: 'CRAP-0101', authority: 'SIGH-0101' }, acceptance()], /a proposed decision can cite only/],
+  ['lineage.status', [{ id: 'EV-0101', status: 'superseded' }], /a superseded record needs "superseded_by:"/],
+  ['lineage.status', [{ id: 'EV-0101', superseded_by: 'EV-0102' }, { id: 'EV-0102' }], /"superseded_by:" needs status superseded/],
+  ['lineage.status', [{ id: 'PISS-0101', status: 'promoted' }], /a promoted proposal needs "promoted_to:"/],
+  ['verification.evidence', [{ id: 'PISS-0101', verification: 'verified' }], /origin "inferred" cannot be verified without "evidence:"/],
+  ['verification.evidence', [{ id: 'EV-0101', origin: 'unknown', verification: 'verified' }], /evidence of unknown origin cannot be verified/],
+  ['classification.unknown', [{ id: 'EV-0101', classification: 'secret' }], /classification "secret" is not in/],
+  ['classification.inheritance', [{ id: 'CRAP-0101', derived_from: ['EV-0101'] }, { id: 'EV-0101', classification: 'restricted' }], /raise it or cite "declassified_by:"/],
+  ['classification.recipients', [{ id: 'EV-0101', recipients: ['maintainers'] }], /"recipients:" restricts who may receive it/],
+];
+
+for (const [code, records, message] of CASES) {
+  test(`${code}: ${message.source}`, () => {
+    const store = makeStore({ records });
+    try {
+      const matching = checkRecords(store.crapDir).problems.filter((p) => message.test(p.message));
+      assert.ok(matching.length, `no problem matches ${message}`);
+      for (const p of matching) {
+        assert.equal(p.code, code, p.message);
+        assert.equal(p.severity, 'error');
+      }
+    } finally { store.cleanup(); }
+  });
+}
+
+test('every error code that checking records can produce has a case above', () => {
+  // Codes produced elsewhere: links (checkLinks), unreadable files (tests/cli-consistency.test.mjs) and warnings (tests/store.test.mjs).
+  const elsewhere = new Set(['link.missing', 'link.anchor', 'link.malformed', 'file.unreadable']);
+  const expected = Object.entries(CODES).filter(([c, s]) => s === 'error' && !elsewhere.has(c)).map(([c]) => c).sort();
+  assert.deepEqual([...new Set(CASES.map(([c]) => c))].sort(), expected);
+});
