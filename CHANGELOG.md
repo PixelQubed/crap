@@ -20,8 +20,9 @@ First published on 20 December 2026 as [PixelQubed/crap](https://github.com/Pixe
 - Every problem has a stable code, such as `ref.missing` or `authority.revoked`, and a severity, `error` or `warning`. The codes are listed in [docs/cli.md](docs/cli.md#problems-and-exit-codes). Human output shows the code after each message, and the summary counts errors and warnings separately.
 - `check --json` adds `code` and `severity` to each problem, and `errors` and `warnings` counts. Paths use `/` on every platform.
 - Warnings leave the exit code at 0. `--strict` makes them fail with exit 1.
-- A Markdown file under `crap/` that is not read as a record, other than `crap/README.md`, is reported as a `store.unrecognised` warning. Such files were silently ignored.
-- `list` and `inspect` print what they can read, report unreadable files on stderr and exit 1. They exited 0.
+- A Markdown file under `crap/` that is not read as a record, other than `crap/README.md`, is reported as a `store.unrecognised` warning. Such files were silently ignored. `.git` and `node_modules` folders are not searched.
+- A Markdown file that cannot be read, such as a broken symbolic link, is a `file.unreadable` error. `check` reports it once and still reports every other problem.
+- `list` and `inspect` print what they can read, report unreadable files on stderr and exit 1. They exited 0. Without a `crap/` folder they stop with exit 2, as `check` does, instead of printing nothing.
 - Any failure that stops a command exits 2 with one line on stderr, `crap: <message>`. With `--json`, it prints `{ "error": { "code", "file", "message" } }`. Some of these failures exited 1 with a stack trace.
 
 ### Added

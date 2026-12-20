@@ -30,18 +30,24 @@ const formatProblem = (p) => `  ${rel(p.file)}${p.line ? `:${p.line}` : ''}  ${p
 // Errors fail a command; warnings fail it only with --strict.
 const failed = (problems) => problems.some((p) => p.severity === 'error' || flags.has('--strict'));
 
+/** The crap/ folder of a project; a command cannot run without one. */
+function storeDir(project) {
+  const root = path.resolve(project);
+  const crapDir = resolveCrapDir(root);
+  if (!fs.existsSync(crapDir)) die(`no crap/ folder in ${rel(root)}; create one with "crap new"`, 'store.missing');
+  return crapDir;
+}
+
 /** Load a store for list and inspect, reporting unreadable and unrecognised files on stderr. */
 function loadForReading(project) {
-  const store = loadStore(resolveCrapDir(project));
+  const store = loadStore(storeDir(project));
   for (const p of store.diagnostics) console.error(formatProblem(p));
   if (failed(store.diagnostics)) process.exitCode = 1;
   return store;
 }
 
 function cmdCheck(project = '.') {
-  const root = path.resolve(project);
-  const crapDir = resolveCrapDir(root);
-  if (!fs.existsSync(crapDir)) die(`no crap/ folder in ${rel(root)}; create one with "crap new"`, 'store.missing');
+  const crapDir = storeDir(project);
   const store = loadStore(crapDir);
   const { records, problems } = checkStore(store);
   // Records' own links always; with --links, every Markdown file in the project. Files already read are not read again.

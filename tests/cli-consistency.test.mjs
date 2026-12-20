@@ -146,3 +146,40 @@ test('docs/cli.md lists every problem code with its severity', () => {
   const doc = fs.readFileSync(path.join(packageRoot, 'docs/cli.md'), 'utf8');
   for (const [code, severity] of Object.entries(CODES)) assert.match(doc, new RegExp(`^\\| \`${code.replace('.', '\\.')}\` \\| ${severity} \\|`, 'm'), code);
 });
+
+test('list and inspect stop with store.missing when there is no crap/ folder', () => {
+  const store = makeStore();
+  try {
+    fs.rmSync(store.crapDir, { recursive: true });
+    for (const command of [['list'], ['inspect', 'CRAP-0001']]) {
+      const r = runCrap(command, { cwd: store.root });
+      assert.equal(r.status, 2, command.join(' '));
+      assert.equal(r.stdout, '');
+      assert.match(r.stderr, /^crap: no crap\/ folder in /);
+      assert.equal(JSON.parse(runCrap([...command, '--json'], { cwd: store.root }).stdout).error.code, 'store.missing');
+    }
+  } finally { store.cleanup(); }
+});
+
+test('a record that cannot be read is reported once, and every other problem is still reported', (t) => {
+  const store = makeStore({ records: [{ id: 'EV-0101', refs: ['PISS-0404'] }] });
+  try {
+    const broken = path.join(store.crapDir, 'evidence', 'EV-0102-broken.md');
+    try {
+      fs.symlinkSync(path.join(store.crapDir, 'evidence', 'nowhere.md'), broken, 'file');
+    } catch (e) {
+      t.skip(`symbolic links cannot be created here (${e.code})`);
+      return;
+    }
+    for (const args of [['check', '--json'], ['check', '--links', '--json']]) {
+      const r = runCrap(args, { cwd: store.root });
+      assert.equal(r.status, 1, r.stdout + r.stderr);
+      const codes = JSON.parse(r.stdout).problems.map((p) => `${p.code} ${path.basename(p.file)}`);
+      assert.deepEqual(codes, ['file.unreadable EV-0102-broken.md', 'ref.missing EV-0101-a-evidence-record.md']);
+    }
+    const listed = runCrap(['list'], { cwd: store.root });
+    assert.equal(listed.status, 1);
+    assert.match(listed.stdout, /^EV-0101 /);
+    assert.match(listed.stderr, /EV-0102-broken\.md {2}cannot read the file: ENOENT \[file\.unreadable\]/);
+  } finally { store.cleanup(); }
+});

@@ -8,8 +8,8 @@ The maintainer's preferred user-facing syntax is verb-first (`check crap`). Beca
 |---|---|---|
 | `crap check [project] [--links] [--json] [--strict]` | implemented | Validate front matter, rules across records and links. Exit 0 when clean or with warnings only, 1 when errors are found (or warnings, with `--strict`), 2 when it cannot run. |
 | `crap new <crap\|piss\|snitch\|sigh\|evidence> "<title>" [project]` | implemented | Create a record with a fresh random ID and print its path. Never overwrites a file. |
-| `crap list [type] [--status s]` | implemented | One line per record. Files that cannot be read are reported on stderr, and the command exits 1. |
-| `crap inspect <id>` | implemented | One record's front matter, and which records refer to it through reference fields. Files that cannot be read are reported on stderr, and the command exits 1. |
+| `crap list [type] [project] [--status s]` | implemented | One line per record. Files that cannot be read and warnings are reported on stderr. Exits 1 when a file cannot be read, or on warnings with `--strict`, and 2 when there is no `crap/` folder. |
+| `crap inspect <id> [project]` | implemented | One record's front matter, and which records refer to it through reference fields. Files that cannot be read and warnings are reported on stderr. Exits 1 when a file cannot be read, or on warnings with `--strict`, and 2 when there is no `crap/` folder or no such record. |
 | `crap init` | planned | Create `crap/` with `config.json` and a disclosure README. Refuses if `crap/` exists. |
 | `crap validate` | planned | The full check for CI: `check --links` plus commit existence for EV `commits`, with JSON output |
 | `crap inspect <id> --origin` | planned | The record's evidence chain: each claim's origin and verification state |
@@ -31,7 +31,9 @@ The maintainer's preferred user-facing syntax is verb-first (`check crap`). Beca
 - A **warning** leaves the exit code at 0, unless `--strict` is given. Warnings report rules that need judgement.
 - A failure that stops the command exits 2, with one line on stderr (`crap: <message>`) and no stack trace.
 
-`list` and `inspect` print what they can read. They report unreadable files and warnings on stderr, and exit 1 when any file could not be read.
+`list` and `inspect` print what they can read. They report unreadable files and warnings on stderr, and exit 1 when any file could not be read, or when there are warnings and `--strict` is given.
+
+Unknown options are not yet rejected: a misspelt flag is ignored, and so is any option written as `--name=value`, including `--status=value`.
 
 Human output shows each problem as `<file>[:<line>]  [warning: ]<message> [<code>]`, followed by a summary that counts errors and warnings separately. With `--json`, `check` prints:
 
@@ -48,7 +50,8 @@ Human output shows each problem as `<file>[:<line>]  [warning: ]<message> [<code
 
 | Code | Severity | Meaning |
 |---|---|---|
-| `parse.frontmatter` | error | The file could not be read, or its front matter is not the supported subset |
+| `file.unreadable` | error | A Markdown file could not be read, for example a broken symbolic link or a file without read permission |
+| `parse.frontmatter` | error | A record's front matter is not the supported subset |
 | `schema.invalid` | error | A front-matter field breaks the record schema |
 | `id.duplicate` | error | More than one record has the same ID |
 | `id.folder` | error | The ID prefix or the `type` does not match the record's folder |
@@ -70,7 +73,7 @@ Human output shows each problem as `<file>[:<line>]  [warning: ]<message> [<code
 | `link.anchor` | error | A link's `#fragment` matches no heading |
 | `link.malformed` | error | A link target cannot be decoded |
 | `usage` | fatal | The command line is wrong, or names a record that does not exist or cannot be chosen |
-| `store.missing` | fatal | There is no `crap/` folder to check |
+| `store.missing` | fatal | There is no `crap/` folder to read |
 | `config.invalid` | fatal | `crap/config.json` is not valid JSON, or has values of the wrong type |
 | `internal` | fatal | An unexpected failure |
 
