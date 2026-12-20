@@ -18,11 +18,11 @@ CRAP grew out of practice in a Pi-based agent environment. That environment need
 
 ## Human contribution
 
-The owner decided that "the existing Pi agentic environment will become the first reference integration of CRAP" ([SIGH-0001](../sigh/SIGH-0001-found-crap-as-an-independent-project.md)). The owner also set the constraints: preserve routing restrictions and specialist boundaries, complement the orchestration, avoid prompt growth and unnecessary agent calls, and keep the cost proportionate ([SIGH-0006](../sigh/SIGH-0006-integration-constraints.md)).
+In the founding brief, which the owner developed with ChatGPT (Lumen) under their direction and then issued ([SIGH-0011](../sigh/SIGH-0011-attribution-of-the-founding-brief.md)), the owner decided that "the existing Pi agentic environment will become the first reference integration of CRAP" ([SIGH-0001](../sigh/SIGH-0001-found-crap-as-an-independent-project.md)). The owner also set the constraints: preserve routing restrictions and specialist boundaries, complement the orchestration, avoid prompt growth and unnecessary agent calls, and keep the cost proportionate ([SIGH-0006](../sigh/SIGH-0006-integration-constraints.md)).
 
 ## Agent contribution
 
-The agent inspected the existing environment and mapped its practices to CRAP. Those practices are verbatim owner requirements, dated owner decisions, check gates, cross-family verification, routing boundaries, a tool-mention check and handovers. The agent then wrote the generic design in [integration/pi.md](../../docs/integration/pi.md). That design is a proposal, [PISS-0001](../piss/PISS-0001-pi-integration-design.md), and has not been accepted.
+ChatGPT (Lumen) helped the owner develop the founding brief that sets this out. Its contribution to this part is not recorded separately ([SIGH-0011](../sigh/SIGH-0011-attribution-of-the-founding-brief.md)). Claude inspected the existing environment and mapped its practices to CRAP. Those practices are verbatim owner requirements, dated owner decisions, check gates, cross-family verification, routing boundaries, a tool-mention check and handovers. Claude then wrote the generic design in [integration/pi.md](../../docs/integration/pi.md). That design is a proposal, [PISS-0001](../piss/PISS-0001-pi-integration-design.md), and has not been accepted.
 
 ## Alternatives
 

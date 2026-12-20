@@ -3,12 +3,18 @@
   "version": "0.1.0",
   "private": true,
   "description": "CRAP Records Architectural Provenance: a methodology, specification and tooling for recording why software is the way it is.",
-  "license": "MIT",
+  "keywords": ["provenance", "architecture-decision-records", "adr", "ai-assisted-development", "attribution", "methodology"],
+  "license": "MIT AND CC-BY-4.0 AND CC0-1.0",
+  "author": "PixelQubed",
+  "homepage": "https://github.com/PixelQubed/CRAP#readme",
+  "repository": { "type": "git", "url": "git+https://github.com/PixelQubed/CRAP.git" },
+  "bugs": { "url": "https://github.com/PixelQubed/CRAP/issues" },
   "type": "module",
   "bin": { "crap": "bin/crap.mjs" },
+  "files": ["bin/", "lib/", "schemas/", "templates/", "LICENSE", "LICENSE-DOCS.md", "LICENSE-TEMPLATES.md", "LICENSES/"],
   "engines": { "node": ">=22" },
   "scripts": {
-    "test": "node --test tests/",
+    "test": "node --test \"tests/*.test.mjs\"",
     "check": "node bin/crap.mjs check --links"
   }
 }

@@ -30,4 +30,13 @@ When an owner delegates a scope to agents (a SIGH `delegation`), an agent MAY ac
 
 ## Contribution attribution
 
-Contributions are recorded as roles and acts, never as percentages of generated code. Useful human contributions include: setting the objective, choosing between alternatives, rejecting a recommendation, supplying domain knowledge, designing an experiment, finding a defect, and verifying a result. Agent contributions are described by role: coordinator, architect, implementer, researcher, reviewer. Commit metadata (authors, trailers) MAY be referenced as evidence. CRAP does not require attribution in commit messages; projects decide their own commit conventions.
+Contributions are recorded as roles and acts, never as percentages of generated code. Useful human contributions include: setting the objective, choosing between alternatives, rejecting a recommendation, supplying domain knowledge, designing an experiment, finding a defect, and verifying a result. Agent contributions are described by role (coordinator, architect, implementer, researcher, reviewer), and SHOULD name the agent where it is known, for example "ChatGPT" or "Claude". Commit metadata (authors, trailers) MAY be referenced as evidence. CRAP does not require attribution in commit messages. Projects decide their own commit conventions.
+
+## Rationale attribution
+
+A record MUST make clear whose reasoning it states:
+
+- A human's own rationale is quoted, or attributed to them by name or role.
+- Reasoning written by the record's author, human or agent, is that author's, and MUST NOT be presented as the human's.
+- Where a human adopts a document written with an agent's help, its reasons are the document's. The human accepted them by issuing it, and how authorship was divided is recorded as unknown unless it is known.
+- An agent's recommendation stays separate from the human's decision: the decision is `proposed` until a SIGH record accepts it.

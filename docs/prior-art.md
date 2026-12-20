@@ -1,6 +1,6 @@
 # Prior art
 
-CRAP builds on established practice. This page records what was found, what CRAP takes from it, and what CRAP adds. The survey was done in December 2026 by web search and reading primary pages. It is not exhaustive, and the descriptions summarise what those sources say about themselves. The evidence record is [EV-0001](../crap/evidence/EV-0001-prior-art-survey-december-2026.md).
+CRAP builds on established practice. This page records what was found, what CRAP takes from it, and what CRAP adds. The survey was done in December 2026 by web search and reading primary pages. It is not exhaustive, and the descriptions summarise what those sources say about themselves. The evidence records are [EV-0001](../crap/evidence/EV-0001-prior-art-survey-december-2026.md) and, for Continuum and HALOS, [EV-0004](../crap/evidence/EV-0004-continuum-and-halos-review.md).
 
 ## Decision records
 
@@ -34,21 +34,32 @@ CRAP builds on established practice. This page records what was found, what CRAP
 |---|---|
 | W3C PROV | A general model of entities, activities and agents. CRAP records can be mapped to PROV. A PROV export is a candidate for P2. |
 | SLSA, in-toto, SPDX | Supply-chain provenance for builds and artefacts. They are complementary: they say how an artefact was built, and CRAP says why the design is what it is. |
-| [Continuum Memory Architecture](https://arxiv.org/pdf/2601.09913) | Research on persistent agent memory. It is related to agent context, not to provenance records. |
+| [Continuum Memory Architecture](https://arxiv.org/pdf/2601.09913) | Research on persistent agent memory, unrelated to the Continuum project below. It is related to agent context, not to provenance records. |
 
-## Not identified
+## Continuum and HALOS
 
-The founding brief names **Continuum** and **HALOS** as related work. Neither could be identified with confidence. "HALOS" matched an unrelated rollout tool, and "Continuum" matched only the memory research above and similarly named tools. They are recorded as open in [SNITCH-0001](../crap/snitch/SNITCH-0001-continuum-and-halos-not-identified.md) until the references are supplied.
+The founding brief named both. The first survey could not identify them, and the owner supplied the references on 20 December 2026 ([SNITCH-0001](../crap/snitch/SNITCH-0001-continuum-and-halos-not-identified.md)). Both were reviewed from their own documentation ([EV-0004](../crap/evidence/EV-0004-continuum-and-halos-review.md)).
+
+| Work | What it is | Relation to CRAP |
+|---|---|---|
+| [Continuum](https://github.com/shehral/continuum) | A university research system that extracts decision traces from AI coding sessions, either from conversation logs or through AI-guided interviews. It holds them in a knowledge graph with supersedes and contradicts relationships, a human review queue, search, and an MCP server. It is all rights reserved, for academic review. | It shares CRAP's aim of capturing *why*, and its interview stages resemble CRAP's decision sections. It differs in approach: CRAP is plain files reviewed in the repository, with no database, service or model needed for validation. Continuum captures automatically and at scale. Its licence rules out reuse, but a Continuum decision could be cited as evidence. |
+| [HALOS](https://github.com/northharbor-dev/halos-spec) (Human–Agent Lineage and Origin Standard) | Stable principles, beginning with human primacy and transparency of AI involvement, and a JSON provenance model aligned with W3C PROV. Decisions have a responsible human, AI inputs, rationale and outcome. Interaction semantics record whether humans accepted, modified or rejected AI output. It maps to CycloneDX and SLSA, and is licensed under CC BY 4.0. | The closest prior art found. HALOS and CRAP agree that a human is accountable and that AI involvement is disclosed. HALOS is a machine-readable record attached to artifacts. CRAP is a human-readable working method in the repository, with speculation, challenges, evidence states and classification, which HALOS does not cover. Exporting CRAP decisions as HALOS records is a natural interoperability path ([PISS-0003](../crap/piss/PISS-0003-interoperability-exports.md)). |
 
 ## What CRAP adds
 
-No single work found combines these:
+Some of CRAP's ideas have direct precedent:
 
-1. a human-authority record that decisions must cite before they count as accepted;
+- **HALOS** has a responsible human for each decision, and recorded human responses to AI output.
+- **Continuum** has contradiction relationships and human agree-or-disagree review.
+- **Commit trailers and project policies** disclose AI involvement.
+
+No reviewed work combines these:
+
+1. a human-authority record that decisions must cite before they count as accepted, checked by a tool;
 2. a separate, labelled layer for speculation that is checked to stay separate;
-3. challenge records in both directions, human to agent and agent to human;
+3. challenge records in both directions, human to agent and agent to human, with what was learned;
 4. evidence with independent origin and verification states, and a rule against silent promotion;
 5. information classification with inheritance, separated from disclosure depth;
 6. contribution described by role and act, not measured.
 
-The combination, with deterministic tooling, is CRAP's contribution. Each part has precedent above.
+The combination, as plain files with deterministic tooling, is CRAP's contribution.

@@ -18,11 +18,11 @@ A provenance system could be turned into a compliance gate in which an agent jud
 
 ## Human contribution
 
-The owner ruled out autonomous legal and provider-contract interpretation as recurring gates, stated that CRAP is not a legal certification system, kept existing obligations, restrictions and safety controls in force, and set the rule for genuine blockers: record them, do not repeat unchanged escalation, and continue independent work ([SIGH-0004](../sigh/SIGH-0004-retain-governance-without-legal-gates.md)). Why the owner decided this, beyond the brief's text, is not recorded.
+In the founding brief, which the owner developed with ChatGPT (Lumen) under their direction and then issued ([SIGH-0011](../sigh/SIGH-0011-attribution-of-the-founding-brief.md)), the owner ruled out autonomous legal and provider-contract interpretation as recurring gates, stated that CRAP is not a legal certification system, kept existing obligations, restrictions and safety controls in force, and set the rule for genuine blockers: record them, do not repeat unchanged escalation, and continue independent work ([SIGH-0004](../sigh/SIGH-0004-retain-governance-without-legal-gates.md)). Why the owner decided this, beyond the brief's text, is not recorded.
 
 ## Agent contribution
 
-The agent wrote this into [governance](../../docs/spec/governance.md#what-crap-does-not-do) and the methodology. A genuine blocker is recorded once as a SNITCH or PISS record, or in the affected decision.
+ChatGPT (Lumen) helped the owner develop the founding brief that sets this out. Its contribution to this part is not recorded separately ([SIGH-0011](../sigh/SIGH-0011-attribution-of-the-founding-brief.md)). Claude wrote this into [governance](../../docs/spec/governance.md#what-crap-does-not-do) and the methodology. A genuine blocker is recorded once as a SNITCH or PISS record, or in the affected decision.
 
 ## Alternatives
 

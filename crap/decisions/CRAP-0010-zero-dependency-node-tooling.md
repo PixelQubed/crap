@@ -23,11 +23,11 @@ The owner set the constraints on dependencies and infrastructure. The owner has 
 
 ## Agent contribution
 
-The agent chose Node.js 22 or later, ES modules, the built-in test runner, and no packages. It also wrote a small JSON Schema interpreter that refuses unsupported keywords, so that the schema and the checker cannot drift silently.
+Claude chose Node.js 22 or later, ES modules, the built-in test runner, and no packages. It also wrote a small JSON Schema interpreter that refuses unsupported keywords, so that the schema and the checker cannot drift silently.
 
 ## Alternatives
 
-The agent recorded these when it wrote the decision. They were not discussed with the owner.
+Claude recorded these when it wrote the decision. They were not discussed with the owner.
 
 - Python. Equally viable. Node was chosen because it is already required by the maintainer's agent tooling, and because single-file scripts with no install step are simple in either language.
 - Using a JSON Schema library such as Ajv. Not chosen, because it would add a dependency for a schema that uses about a dozen keywords.

@@ -19,15 +19,15 @@ The owner had been practising a methodology for agent-assisted development in th
 
 ## Human contribution
 
-The owner decided to formalise the methodology as an independent open-source project, chose its name, taglines and components, and wrote the founding brief that defines its philosophy, components, disclosure levels, governance, evidence model, integration constraints, CLI direction and roadmap priorities ([SIGH-0001](../sigh/SIGH-0001-found-crap-as-an-independent-project.md), [SIGH-0002](../sigh/SIGH-0002-approve-the-names-and-the-component-ecosystem.md)). The underlying methodology came out of the owner's earlier work with agents. The history of that work before the brief is not recorded here and is unknown to this record.
+The owner decided to formalise the methodology as an independent open-source project, chose its name, taglines and components, and directed the founding brief, developing it with ChatGPT (Lumen) and issuing it to Claude ([SIGH-0011](../sigh/SIGH-0011-attribution-of-the-founding-brief.md)). The brief defines its philosophy, components, disclosure levels, governance, evidence model, integration constraints, CLI direction and roadmap priorities ([SIGH-0001](../sigh/SIGH-0001-found-crap-as-an-independent-project.md), [SIGH-0002](../sigh/SIGH-0002-approve-the-names-and-the-component-ecosystem.md)). The underlying methodology came out of the owner's earlier work with agents. The history of that work before the brief is not recorded here and is unknown to this record.
 
 ## Agent contribution
 
-An AI agent acting as coordinator turned the brief into this repository: a specification, templates, a schema, a record checker, documentation, a prior-art survey ([EV-0001](../evidence/EV-0001-prior-art-survey-december-2026.md)) and these records, under the delegated scope in [SIGH-0005](../sigh/SIGH-0005-delegated-scope-for-foundational-work.md).
+Two agents contributed. ChatGPT (Lumen) helped the owner develop the founding brief, and which parts of it came from ChatGPT is not recorded. Claude, acting as coordinator in Claude Code, turned the brief into this repository: a specification, templates, a schema, a record checker, documentation, a prior-art survey ([EV-0001](../evidence/EV-0001-prior-art-survey-december-2026.md)) and these records, under the delegated scope in [SIGH-0005](../sigh/SIGH-0005-delegated-scope-for-foundational-work.md).
 
 ## Alternatives
 
-Unknown. The brief records the owner's decision, not the alternatives the owner considered. The agent did not propose alternatives to creating the project.
+Unknown. The brief records the owner's decision, not the alternatives the owner considered. Claude did not propose alternatives to creating the project.
 
 ## Challenges
 

@@ -15,7 +15,7 @@ The reference setup already practises much of CRAP without the name. The integra
 | Workers' checks run as gates, recorded by the harness | Evidence (EV) records proposed by `crap collect` from gate results |
 | A verifier from a different model family reviews each writer's work | Review outcomes as evidence. Disagreements as SNITCH. |
 | Routing boundaries keep certain work and material away from certain model routes | Recipients and classifications map onto those routing classes. CRAP never widens them. |
-| A tool-mention check confirms that prompts only name tools each role has | Extended to cover CRAP commands in prompts |
+| A tool-mention check confirms that prompts only name tools each role has | Unchanged. CRAP adds a command, not an agent tool. |
 | Handovers lead with the owner's latest words, then state, decisions and the next action | Handovers list changed and open records by id |
 
 ## Design

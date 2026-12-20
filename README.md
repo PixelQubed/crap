@@ -4,7 +4,7 @@
 
 *Git blame tells you who. CRAP tells you why.*
 
-![This project gives a CRAP](https://img.shields.io/badge/this%20project-gives%20a%20CRAP-7b5a3c)
+![This project gives a CRAP](https://img.shields.io/badge/this%20project-gives%20a%20CRAP-7b5a3c) [![Financially support this CRAP](https://img.shields.io/badge/financially%20support-this%20CRAP-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/pixelqubed)
 
 CRAP is a human-led methodology, specification and toolset for recording how software comes to be the way it is: what was decided, why, who proposed it, what the humans and the agents each contributed, what was challenged, what evidence changed minds, and who accepted responsibility. It works the same whether you write every line yourself or delegate most of the implementation to AI agents.
 
@@ -29,7 +29,15 @@ CRAP does not measure contribution as a percentage of generated lines. It record
 
 ## Quick start
 
-CRAP needs Node.js 22 or later and has no dependencies.
+CRAP needs Node.js 22 or later and has no dependencies, so there is nothing to install:
+
+```sh
+git clone https://github.com/PixelQubed/CRAP.git
+cd CRAP
+npm test
+```
+
+Run the tool with `node bin/crap.mjs`. To have a `crap` command on your path, run `npm link` in the clone. `npm unlink -g crap` removes it.
 
 ```sh
 node bin/crap.mjs new crap "Use SQLite for the local cache"   # a decision, status proposed
@@ -47,7 +55,19 @@ Pre-release (0.1.0). The specification, templates, schema and record checker exi
 
 ## How this project is made
 
-CRAP is directed by its human maintainer, who sets its objectives, decides its architecture and is responsible for every release. AI agents help with research, drafting, implementation and review, within limits the maintainer sets. CRAP is developed with CRAP: its own decisions, proposals, challenges and authority records are in [`crap/`](crap/README.md), and its first case study is itself.
+CRAP is directed by its human maintainer, who sets its objectives, decides its architecture and is responsible for every release. The maintainer developed the founding brief with ChatGPT (Lumen) and gave it to Claude, which implemented the specification, tooling and documentation under the maintainer's direction and review. Attribution is kept in the records, not in commit messages. CRAP is developed with CRAP: its own decisions, proposals, challenges and authority records are in [`crap/`](crap/README.md), and its first case study is itself.
+
+## ☕ Support Development
+
+CRAP is free, open source and maintained independently.
+
+If you find this project useful, consider buying me a brew.
+Your support helps fund development, testing and the continued
+production of high-quality CRAP.
+
+**Coffee goes in. CRAP comes out.**
+
+[Buy me a brew on Ko-fi](https://ko-fi.com/pixelqubed)
 
 ## Licence
 
@@ -82,3 +102,5 @@ CRAP is not affiliated with or endorsed by the Wine project. More in [ACKNOWLEDG
 | [templates/](templates/) | Record and disclosure templates |
 | [schemas/](schemas/record.schema.json) | The record front-matter schema |
 | [crap/](crap/README.md) | CRAP's own records |
+| [LICENSE](LICENSE), [LICENSE-DOCS.md](LICENSE-DOCS.md), [LICENSE-TEMPLATES.md](LICENSE-TEMPLATES.md), [LICENSES/](LICENSES/) | Licences, with the complete Creative Commons legal texts |
+| [SECURITY.md](SECURITY.md) | How to report a vulnerability |

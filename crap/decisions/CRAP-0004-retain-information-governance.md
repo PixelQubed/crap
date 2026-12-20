@@ -19,15 +19,15 @@ Provenance records refer to material that must not be published: private prompts
 
 ## Human contribution
 
-The owner required governance to be retained as core, listed the classifications, and required recipients, inheritance, redaction, publication eligibility and provenance tracking, enforced deterministically where practical ([SIGH-0004](../sigh/SIGH-0004-retain-governance-without-legal-gates.md)). The word "retain" indicates that governance was already part of the owner's methodology. Its earlier form is not recorded here.
+In the founding brief, which the owner developed with ChatGPT (Lumen) under their direction and then issued ([SIGH-0011](../sigh/SIGH-0011-attribution-of-the-founding-brief.md)), the owner required governance to be retained as core, listed the classifications, and required recipients, inheritance, redaction, publication eligibility and provenance tracking, enforced deterministically where practical ([SIGH-0004](../sigh/SIGH-0004-retain-governance-without-legal-gates.md)). Claude reads the word "retain" as meaning that governance was already part of the owner's methodology. That is Claude's reading, not the owner's statement. The earlier form of that governance is not recorded here.
 
 ## Agent contribution
 
-The agent specified the model in [governance](../../docs/spec/governance.md). Classifications are ordered and configurable. Inheritance follows `derived_from`, and plain references are not derivation. A human can declassify through a SIGH record. Recipients imply restriction. The agent implemented the inheritance, membership and recipients checks in `crap check`.
+ChatGPT (Lumen) helped the owner develop the founding brief that sets this out. Its contribution to this part is not recorded separately ([SIGH-0011](../sigh/SIGH-0011-attribution-of-the-founding-brief.md)). Claude specified the model in [governance](../../docs/spec/governance.md). Classifications are ordered and configurable. Inheritance follows `derived_from`, and plain references are not derivation. A human can declassify through a SIGH record. Recipients imply restriction. Claude implemented the inheritance, membership and recipients checks in `crap check`.
 
 ## Alternatives
 
-The agent considered making every reference inherit classification. It did not choose this, because a public decision could then never cite restricted evidence even by id, and reviewers would lose the fact that the evidence exists.
+Claude considered making every reference inherit classification. It did not choose this, because a public decision could then never cite restricted evidence even by id, and reviewers would lose the fact that the evidence exists.
 
 ## Challenges
 

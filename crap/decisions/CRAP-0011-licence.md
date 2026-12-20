@@ -22,7 +22,7 @@ The owner chose the licence split ([SIGH-0008](../sigh/SIGH-0008-owner-chooses-t
 
 ## Agent contribution
 
-The agent checked the licences the owner already uses: MIT for most of their tools, and GPL for one application. It recommended this split, with reasons. Code under MIT eases adoption. Prose under CC BY 4.0 keeps attribution when the methodology is reused. Templates under CC0 allow copying without friction. The agent then applied the choice: `LICENSE`, `LICENSE-DOCS.md`, `LICENSE-TEMPLATES.md`, and `"license": "MIT"` in `package.json`.
+Claude checked the licences the owner already uses: MIT for most of their tools, and GPL for one application. It recommended this split, with reasons. Code under MIT eases adoption. Prose under CC BY 4.0 keeps attribution when the methodology is reused. Templates under CC0 allow copying without friction. Claude then applied the choice: `LICENSE`, `LICENSE-DOCS.md`, `LICENSE-TEMPLATES.md`, and `"license": "MIT"` in `package.json`.
 
 ## Alternatives
 
@@ -58,4 +58,4 @@ The copyright holder is named as PixelQubed. The Creative Commons licences are a
 
 ## Revisions
 
-None.
+- 2026-12-20: the owner confirmed PixelQubed as the copyright holder, and asked for the complete Creative Commons legal texts to be included for offline use ([SIGH-0012](../sigh/SIGH-0012-copyright-holder-and-licence-texts.md)). They are in `LICENSES/`, unmodified. `package.json` now gives the licence as the SPDX expression `MIT AND CC-BY-4.0 AND CC0-1.0`, so that package metadata covers all three parts.

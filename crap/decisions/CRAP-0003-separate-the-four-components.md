@@ -18,11 +18,11 @@ Decision records tend to mix established decisions, speculation, disagreements a
 
 ## Human contribution
 
-The owner defined the four components and their responsibilities, and approved their names ([SIGH-0002](../sigh/SIGH-0002-approve-the-names-and-the-component-ecosystem.md)). The owner specified that speculation must be distinguishable from findings, that rejected proposals with useful reasoning are kept, that disagreement must not be manufactured, and that human approval must never be fabricated.
+In the founding brief, which the owner developed with ChatGPT (Lumen) under their direction and then issued ([SIGH-0011](../sigh/SIGH-0011-attribution-of-the-founding-brief.md)), the owner defined the four components and their responsibilities, and approved their names ([SIGH-0002](../sigh/SIGH-0002-approve-the-names-and-the-component-ecosystem.md)). The owner specified that speculation must be distinguishable from findings, that rejected proposals with useful reasoning are kept, that disagreement must not be manufactured, and that human approval must never be fabricated.
 
 ## Agent contribution
 
-The agent gave each component its own identifier prefix, folder, front-matter fields and lifecycle, so that the separation is visible to people and checkable by tools. It made the "no fabricated approval" rule checkable: an accepted decision must name a SIGH record of a deciding kind. Those format choices are recorded in [CRAP-0008](CRAP-0008-record-format.md).
+ChatGPT (Lumen) helped the owner develop the founding brief that sets this out. Its contribution to this part is not recorded separately ([SIGH-0011](../sigh/SIGH-0011-attribution-of-the-founding-brief.md)). Claude gave each component its own identifier prefix, folder, front-matter fields and lifecycle, so that the separation is visible to people and checkable by tools. It made the "no fabricated approval" rule checkable: an accepted decision must name a SIGH record of a deciding kind. Those format choices are recorded in [CRAP-0008](CRAP-0008-record-format.md).
 
 ## Alternatives
 

@@ -13,7 +13,7 @@ by: owner
 
 ## Statement
 
-From the owner's founding brief, 20 December 2026, sections 2 and 4:
+The owner developed the founding brief with ChatGPT (Lumen), under their own direction, and issued it to Claude on 20 December 2026 ([SIGH-0011](SIGH-0011-attribution-of-the-founding-brief.md)). From the brief, sections 2 and 4:
 
 > Recursive acronym:
 > CRAP Records Architectural Provenance

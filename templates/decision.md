@@ -23,7 +23,7 @@ What the human contributed: direction, constraints, research, criticism, creativ
 
 ## Agent contribution
 
-What agents contributed, by role (for example coordinator, architect, implementer, reviewer). Write "None." if there was none.
+What agents contributed, by agent where known and by role (for example coordinator, architect, implementer, reviewer). Reasoning written here is the agent's, not the human's. Write "None." if there was none.
 
 ## Alternatives
 

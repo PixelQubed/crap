@@ -18,11 +18,11 @@ A methodology tied to one harness or one model provider would be useless to anyo
 
 ## Human contribution
 
-The owner required the methodology to "remain independent of any particular harness, model, provider or editor" while using Pi as the first reference integration ([SIGH-0001](../sigh/SIGH-0001-found-crap-as-an-independent-project.md)).
+In the founding brief, which the owner developed with ChatGPT (Lumen) under their direction and then issued ([SIGH-0011](../sigh/SIGH-0011-attribution-of-the-founding-brief.md)), the owner required the methodology to "remain independent of any particular harness, model, provider or editor" while using Pi as the first reference integration ([SIGH-0001](../sigh/SIGH-0001-found-crap-as-an-independent-project.md)).
 
 ## Agent contribution
 
-The agent kept the specification free of harness concepts. Records are plain Markdown in the project's repository, and the tool is a dependency-free command ([CRAP-0010](CRAP-0010-zero-dependency-node-tooling.md)) that any agent or person can run. Harness-specific material is limited to [integration documents](../../docs/integration/README.md), and machine-specific configuration lives outside the repository. Records name agent roles, not vendors or models.
+ChatGPT (Lumen) helped the owner develop the founding brief that sets this out. Its contribution to this part is not recorded separately ([SIGH-0011](../sigh/SIGH-0011-attribution-of-the-founding-brief.md)). Claude kept the specification free of harness concepts. Records are plain Markdown in the project's repository, and the tool is a dependency-free command ([CRAP-0010](CRAP-0010-zero-dependency-node-tooling.md)) that any agent or person can run. Harness-specific material is limited to [integration documents](../../docs/integration/README.md), and machine-specific configuration lives outside the repository. Records name agent roles, not vendors or models.
 
 ## Alternatives
 
@@ -47,4 +47,4 @@ The specification, record format and tooling do not depend on any harness, model
 
 ## Revisions
 
-None.
+- 2026-12-20: the agent contribution above said "Records name agent roles, not vendors or models." That was Claude's choice. It is superseded: following the owner's direction in [SIGH-0011](../sigh/SIGH-0011-attribution-of-the-founding-brief.md), records name the agents that contributed (for example ChatGPT, Claude) as well as their roles. Naming an agent in a record is data, and does not make the format depend on that provider.

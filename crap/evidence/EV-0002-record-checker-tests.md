@@ -17,7 +17,7 @@ The record checker enforces the schema and the rules across records, and CRAP's 
 
 ## Source
 
-Run on 20 December 2026, by the coordinating agent, on the working tree that became the repository's initial commit, with Node.js 26.15.0 on Windows 11 and no installed packages:
+Run on 20 December 2026, by Claude as coordinator, on the working tree that became the repository's initial commit, with Node.js 26.15.0 on Windows 11 and no installed packages:
 
 - `npm test`: 12 tests, 12 passed. The tests cover:
   - missing, revoked and non-deciding authority;

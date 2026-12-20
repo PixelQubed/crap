@@ -23,11 +23,11 @@ The owner set the constraints: structured records, references rather than duplic
 
 ## Agent contribution
 
-The agent chose the format: one Markdown file per record in a per-type folder, and a front-matter block limited to strings and lists of strings, parsed without a YAML library. It also chose identifiers with type prefixes, a JSON Schema for the front matter, required body sections per type, and a fifth record type, evidence (`EV`), so that origin and verification can be tracked per item of evidence.
+Claude chose the format: one Markdown file per record in a per-type folder, and a front-matter block limited to strings and lists of strings, parsed without a YAML library. It also chose identifiers with type prefixes, a JSON Schema for the front matter, required body sections per type, and a fifth record type, evidence (`EV`), so that origin and verification can be tracked per item of evidence.
 
 ## Alternatives
 
-The agent recorded these when it wrote the decision. They were not discussed with the owner.
+Claude recorded these when it wrote the decision. They were not discussed with the owner.
 
 - Full YAML front matter, as most ADR tools use. Not chosen because it needs a parser dependency and allows constructs that make diffs and validation harder. Existing ADRs can be imported later ([PISS-0003](../piss/PISS-0003-interoperability-exports.md)).
 - JSON records. Not chosen because they are poor for prose.

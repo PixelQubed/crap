@@ -13,7 +13,7 @@ by: owner
 
 ## Statement
 
-From the owner's founding brief, 20 December 2026, section 1:
+The owner developed the founding brief with ChatGPT (Lumen), under their own direction, and issued it to Claude on 20 December 2026 ([SIGH-0011](SIGH-0011-attribution-of-the-founding-brief.md)). From the brief, section 1:
 
 > I have decided to formalise the agentic development methodology we have been developing into an independent open-source project.
 >

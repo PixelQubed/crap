@@ -8,7 +8,7 @@ classification: public
 origin: documented
 verification: unverified
 refs: [CRAP-0008, CRAP-0009]
-evidence: [EV-0001]
+evidence: [EV-0001, EV-0004]
 ---
 
 # PISS-0003: Interoperability exports and imports
@@ -16,6 +16,17 @@ evidence: [EV-0001]
 ## Proposal
 
 Add exports to formats found in the prior-art survey: VIBES inventories, W3C PROV, and commit trailers such as `Assisted-by:` for projects that use them. Add an import from existing ADR folders.
+
+Added 2026-12-20: HALOS provenance records (v0.3). A CRAP decision maps closely onto a HALOS `decisions` entry:
+
+| HALOS field | Source in CRAP |
+|---|---|
+| `responsible` | the SIGH authority's `by` field |
+| `aiInputs` | the agent contribution section |
+| `rationale` | the human's quoted rationale where given, kept apart from the agent's, which goes under `aiInputs` |
+| `outcome` | the decision's status |
+
+See [EV-0004](../evidence/EV-0004-continuum-and-halos-review.md). HALOS is licensed under CC BY 4.0, so its schemas can be referenced with attribution.
 
 ## Rationale
 

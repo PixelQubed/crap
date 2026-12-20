@@ -6,7 +6,7 @@ CRAP is a way of working, supported by records and tools. The records are a cons
 
 1. **Humans lead.** A human sets objectives, owns architecture and accepts responsibility. Agents may act autonomously, but only within scopes a human has delegated (SIGH). Approval is never inferred, assumed or paraphrased into existence.
 2. **Record why, not just what.** Version control already records what changed and who committed it. CRAP records the reasoning: the problem, the options, the disagreements, the evidence and the decision.
-3. **Contributions are described, not counted.** A human who chose the architecture, rejected a plausible design or found the decisive bug contributed more than any line count shows. Records say what each party did.
+3. **Contributions are described, not counted.** A human who chose the architecture, rejected a plausible design or found the decisive bug contributed more than any line count shows. Records say what each party did, and whose reasoning each argument is.
 4. **Speculation stays labelled.** Hypotheses, proposals and expectations (PISS) are kept apart from decisions until evidence and review promote them. An inference is never silently restated as fact.
 5. **Disagreement is information.** Genuine challenges, in either direction, are recorded (SNITCH) with their evidence and outcome. Artificial or performative criticism is not.
 6. **Evidence has an origin and a verification state.** Where a claim came from and how well it has been checked are separate facts, and both are recorded.

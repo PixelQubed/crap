@@ -19,11 +19,11 @@ Different readers need different depths of explanation. A user needs a sentence,
 
 ## Human contribution
 
-The owner specified the four levels, their readers and contents, the separation of disclosure depth from information access, and the rule that disclosure never requires transcripts, private prompts, confidential data or internal model reasoning ([SIGH-0003](../sigh/SIGH-0003-make-progressive-disclosure-a-core-feature.md)). The owner described this as formalising "the progressive disclosure document already being planned".
+In the founding brief, which the owner developed with ChatGPT (Lumen) under their direction and then issued ([SIGH-0011](../sigh/SIGH-0011-attribution-of-the-founding-brief.md)), the owner specified the four levels, their readers and contents, the separation of disclosure depth from information access, and the rule that disclosure never requires transcripts, private prompts, confidential data or internal model reasoning ([SIGH-0003](../sigh/SIGH-0003-make-progressive-disclosure-a-core-feature.md)). The brief described this as formalising "the progressive disclosure document already being planned".
 
 ## Agent contribution
 
-The agent wrote the [disclosure specification](../../docs/spec/disclosure.md) and the four level templates, and made levels 3 and 4 indexes over records rather than separate prose, so that they can be generated and filtered.
+ChatGPT (Lumen) helped the owner develop the founding brief that sets this out. Its contribution to this part is not recorded separately ([SIGH-0011](../sigh/SIGH-0011-attribution-of-the-founding-brief.md)). Claude wrote the [disclosure specification](../../docs/spec/disclosure.md) and the four level templates, and made levels 3 and 4 indexes over records rather than separate prose, so that they can be generated and filtered.
 
 ## Alternatives
 
@@ -35,7 +35,7 @@ None recorded.
 
 ## Evidence
 
-[EV-0003](../evidence/EV-0003-search-for-the-planned-disclosure-document.md): the agent could not find the earlier planned progressive disclosure document. Its content is therefore unknown, and this decision was written from the founding brief alone. If the document is found, its content should be compared with this record and any difference recorded as a revision.
+[EV-0003](../evidence/EV-0003-search-for-the-planned-disclosure-document.md): Claude could not find the earlier planned progressive disclosure document. Its content is therefore unknown, and this decision was written from the founding brief alone. If the document is found, its content should be compared with this record and any difference recorded as a revision.
 
 ## Decision
 
@@ -48,4 +48,4 @@ CRAP defines four independently useful disclosure levels: public, methodology, d
 
 ## Revisions
 
-None.
+- 2026-12-20: the owner stated that the progressive disclosure methodology "originated through collaborative discussions". No separate document is assumed to exist, and the [disclosure specification](../../docs/spec/disclosure.md) is its canonical implementation from now on ([SIGH-0010](../sigh/SIGH-0010-origin-of-progressive-disclosure.md)). The Evidence section above is kept as it was written. Its suggestion to compare against a found document no longer applies.

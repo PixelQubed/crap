@@ -29,7 +29,7 @@ CRAP is harness-independent: records are files, and the tool is a command. An in
 |---|---|
 | Session handovers | A handover lists the open PISS and SNITCH records and the decisions changed in the session, by id. It does not restate them. |
 | Persistent memory | Agent memory is private working context, not provenance. It MAY point at records by id; records never depend on it. |
-| Tool validation | `crap check` joins the harness's existing checks (gates, CI). If the harness checks prompts for tools agents do not have, CRAP's commands are added to that check. |
+| Tool validation | `crap check` joins the harness's existing checks (gates, CI). CRAP adds a command, not an agent tool, so a harness check on agent tools needs no change unless the harness exposes CRAP as a tool. |
 | Context management | `list` and `inspect` keep reads small. Records are short by design, with deep material referenced as evidence. |
 | Information isolation | Recipients and classifications map onto the harness's routing classes. Export filtering is deterministic. Restricted material stays where the harness already keeps it, referenced by id. |
 

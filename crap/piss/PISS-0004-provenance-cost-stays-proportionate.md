@@ -28,7 +28,7 @@ The owner requires the cost to remain "proportionate to the significance of the 
 
 - Inferred: the always-loaded instruction stays at one or two sentences.
 - Unknown: the real ratio of significant decisions to routine changes in the reference environment.
-- The thresholds above are the agent's proposal, not measurements.
+- The thresholds above are Claude's proposal, not measurements.
 
 ## Validation
 

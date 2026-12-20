@@ -12,4 +12,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Templates for the five record types and the four disclosure levels.
 - Methodology, architecture, CLI design, harness integration and prior-art documents.
 - CRAP's own founding records, and a clearly fictional example project.
-- Licences: MIT for code, CC BY 4.0 for documentation and records, CC0 1.0 for templates, schemas and examples.
+- Attribution: records name the contributing agents and separate human from agent rationale. The founding brief's joint authorship is recorded ([SIGH-0011](crap/sigh/SIGH-0011-attribution-of-the-founding-brief.md)).
+- Prior art: Continuum and HALOS reviewed ([EV-0004](crap/evidence/EV-0004-continuum-and-halos-review.md)).
+- `SECURITY.md`; publication guards in the tests (machine paths, email addresses, licence files, line endings, exit codes).
+- Voluntary funding through Ko-fi: `.github/FUNDING.yml`, a README badge and section, with no restrictions or prompts ([CRAP-0012](crap/decisions/CRAP-0012-accept-voluntary-funding-through-ko-fi-with-no-restrictions.md)).
+- Licences: MIT for code, CC BY 4.0 for documentation and records, CC0 1.0 for templates, schemas and examples. The complete Creative Commons legal texts are in `LICENSES/`.

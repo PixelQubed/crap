@@ -6,9 +6,9 @@ This covers:
 
 - `docs/`;
 - `crap/`;
-- the Markdown files in the repository root, except the licence files themselves.
+- the Markdown files in the repository root, except the licence files themselves and the legal texts in `LICENSES/`, which belong to their authors.
 
-The licence text is at <https://creativecommons.org/licenses/by/4.0/legalcode>, with a summary at <https://creativecommons.org/licenses/by/4.0/>.
+The complete legal code is included in [LICENSES/CC-BY-4.0.txt](LICENSES/CC-BY-4.0.txt), unmodified from <https://creativecommons.org/licenses/by/4.0/legalcode.txt>. A summary is at <https://creativecommons.org/licenses/by/4.0/>.
 
 To attribute, name "CRAP (CRAP Records Architectural Provenance) by PixelQubed", link to the licence, and say whether you changed the material.
 
