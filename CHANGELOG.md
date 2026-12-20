@@ -9,6 +9,20 @@ First published on 20 December 2026 as [PixelQubed/crap](https://github.com/Pixe
 ### Fixed
 
 - Independent branches and concurrent writers now allocate random IDs for all five record types. Existing numeric records remain valid. Upgrade all clients and CI before writing new records. Ambiguous IDs are reported instead of silently selecting one record.
+- `check`, `list` and `inspect` read the store through one loader. A record that cannot be read is no longer silently left out of `list` and `inspect`.
+- `inspect` lists a record as referring to another only through reference fields. A title or name equal to the ID is no longer counted.
+- An invalid `crap/config.json`, a link target that cannot be decoded and other unexpected failures no longer end in a stack trace. A `config.json` with a byte order mark is accepted.
+- A wrongly typed field no longer crashes `list`.
+- `check --links` reads each file once. It read each record about two and a half times.
+
+### Changed
+
+- Every problem has a stable code, such as `ref.missing` or `authority.revoked`, and a severity, `error` or `warning`. The codes are listed in [docs/cli.md](docs/cli.md#problems-and-exit-codes). Human output shows the code after each message, and the summary counts errors and warnings separately.
+- `check --json` adds `code` and `severity` to each problem, and `errors` and `warnings` counts. Paths use `/` on every platform.
+- Warnings leave the exit code at 0. `--strict` makes them fail with exit 1.
+- A Markdown file under `crap/` that is not read as a record, other than `crap/README.md`, is reported as a `store.unrecognised` warning. Such files were silently ignored.
+- `list` and `inspect` print what they can read, report unreadable files on stderr and exit 1. They exited 0.
+- Any failure that stops a command exits 2 with one line on stderr, `crap: <message>`. With `--json`, it prints `{ "error": { "code", "file", "message" } }`. Some of these failures exited 1 with a stack trace.
 
 ### Added
 

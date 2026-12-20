@@ -6,10 +6,10 @@ The maintainer's preferred user-facing syntax is verb-first (`check crap`). Beca
 
 | Command | Status | Behaviour |
 |---|---|---|
-| `crap check [project] [--links] [--json]` | implemented | Validate front matter, rules across records and links. Exit 0 when clean, 1 when problems are found, 2 when it cannot run. |
+| `crap check [project] [--links] [--json] [--strict]` | implemented | Validate front matter, rules across records and links. Exit 0 when clean or with warnings only, 1 when errors are found (or warnings, with `--strict`), 2 when it cannot run. |
 | `crap new <crap\|piss\|snitch\|sigh\|evidence> "<title>" [project]` | implemented | Create a record with a fresh random ID and print its path. Never overwrites a file. |
-| `crap list [type] [--status s]` | implemented | One line per record |
-| `crap inspect <id>` | implemented | One record's front matter, and which records refer to it |
+| `crap list [type] [--status s]` | implemented | One line per record. Files that cannot be read are reported on stderr, and the command exits 1. |
+| `crap inspect <id>` | implemented | One record's front matter, and which records refer to it through reference fields. Files that cannot be read are reported on stderr, and the command exits 1. |
 | `crap init` | planned | Create `crap/` with `config.json` and a disclosure README. Refuses if `crap/` exists. |
 | `crap validate` | planned | The full check for CI: `check --links` plus commit existence for EV `commits`, with JSON output |
 | `crap inspect <id> --origin` | planned | The record's evidence chain: each claim's origin and verification state |
@@ -22,6 +22,59 @@ The maintainer's preferred user-facing syntax is verb-first (`check crap`). Beca
 | `crap review piss <id>`, `crap promote piss <id>` | planned | Mark a proposal reviewed; create a decision draft from a proposal and set `promoted_to` once the decision exists |
 
 `crap inspect piss`, `crap inspect snitch` and `crap inspect sigh` are `crap list` filtered by type.
+
+### Problems and exit codes
+
+`check`, `list` and `inspect` read the store the same way. Every problem has a stable code and a severity:
+
+- An **error** makes the command exit 1.
+- A **warning** leaves the exit code at 0, unless `--strict` is given. Warnings report rules that need judgement.
+- A failure that stops the command exits 2, with one line on stderr (`crap: <message>`) and no stack trace.
+
+`list` and `inspect` print what they can read. They report unreadable files and warnings on stderr, and exit 1 when any file could not be read.
+
+Human output shows each problem as `<file>[:<line>]  [warning: ]<message> [<code>]`, followed by a summary that counts errors and warnings separately. With `--json`, `check` prints:
+
+```json
+{
+ "records": 2,
+ "problems": [{ "code": "ref.missing", "severity": "error", "file": "crap/evidence/EV-0001-x.md", "id": "EV-0001", "message": "refs: PISS-0404 does not exist" }],
+ "errors": 1,
+ "warnings": 0
+}
+```
+
+`file` is relative to the current folder and uses `/` on every platform. `line` is present for link problems, and `id` when the record's id is known. When the command cannot run, any command given `--json` prints `{ "error": { "code", "file"?, "message" } }` and exits 2.
+
+| Code | Severity | Meaning |
+|---|---|---|
+| `parse.frontmatter` | error | The file could not be read, or its front matter is not the supported subset |
+| `schema.invalid` | error | A front-matter field breaks the record schema |
+| `id.duplicate` | error | More than one record has the same ID |
+| `id.folder` | error | The ID prefix or the `type` does not match the record's folder |
+| `file.name` | error | The file name does not start with the record's ID |
+| `section.missing` | error | A required body section is missing |
+| `ref.missing` | error | A reference names a record that does not exist |
+| `ref.ambiguous` | error | A reference names an ID that more than one record has |
+| `ref.type` | error | A reference names a record of the wrong type |
+| `authority.missing` | error | An accepted or rejected decision names no authority record |
+| `authority.revoked` | error | A decision's authority record was revoked |
+| `authority.kind` | error | The authority record's kind cannot decide, or cannot be cited by a proposed decision |
+| `lineage.status` | error | A lifecycle link and the status disagree |
+| `verification.evidence` | error | A claim is marked verified without the evidence its origin needs |
+| `classification.unknown` | error | The classification is not in the configured list |
+| `classification.inheritance` | error | Derived content is less restricted than its source |
+| `classification.recipients` | error | Recipients are named on a publishable record |
+| `store.unrecognised` | warning | A Markdown file under `crap/` is not read as a record: it is outside the five type folders, in a subfolder, or not named `.md` in lower case. `crap/README.md` is exempt. |
+| `link.missing` | error | A relative link points at a file that does not exist |
+| `link.anchor` | error | A link's `#fragment` matches no heading |
+| `link.malformed` | error | A link target cannot be decoded |
+| `usage` | fatal | The command line is wrong, or names a record that does not exist or cannot be chosen |
+| `store.missing` | fatal | There is no `crap/` folder to check |
+| `config.invalid` | fatal | `crap/config.json` is not valid JSON, or has values of the wrong type |
+| `internal` | fatal | An unexpected failure |
+
+Reference fields are `refs`, `evidence`, `derived_from`, `supersedes`, `superseded_by`, `promoted_to`, `declassified_by` and `authority` (except `none`). Only these count as references in `check` and `inspect`.
 
 ### Parallel work and recovery
 
