@@ -82,3 +82,15 @@ test('funding is configured for Ko-fi and the tool never mentions it', () => {
       if (/ko-?fi|donat|sponsor|fund|brew|coffee/i.test(fs.readFileSync(path.join(packageRoot, dir, f), 'utf8'))) found.push(`${dir}/${f}`);
   assert.deepEqual(found, []);
 });
+
+test('links to the project use the lower-case public repository, and the badge links to it', () => {
+  const found = [];
+  for (const f of textFiles())
+    fs.readFileSync(f, 'utf8').split('\n').forEach((l, i) => {
+      for (const m of l.matchAll(/github\.com\/PixelQubed\/([A-Za-z0-9_.-]+)/g))
+        if (m[1].toLowerCase() === 'crap' && m[1] !== 'crap') found.push(`${rel(f)}:${i + 1} ${m[0]}`);
+    });
+  assert.deepEqual(found, []);
+  const readme = fs.readFileSync(path.join(packageRoot, 'README.md'), 'utf8');
+  assert.match(readme, /\[!\[This project gives a CRAP\]\([^)]+\)\]\(https:\/\/github\.com\/PixelQubed\/crap\)/);
+});

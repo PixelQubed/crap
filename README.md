@@ -4,7 +4,7 @@
 
 *Git blame tells you who. CRAP tells you why.*
 
-![This project gives a CRAP](https://img.shields.io/badge/this%20project-gives%20a%20CRAP-7b5a3c) [![Financially support this CRAP](https://img.shields.io/badge/financially%20support-this%20CRAP-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/pixelqubed)
+[![This project gives a CRAP](https://img.shields.io/badge/this%20project-gives%20a%20CRAP-7b5a3c)](https://github.com/PixelQubed/crap) [![Financially support this CRAP](https://img.shields.io/badge/financially%20support-this%20CRAP-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/pixelqubed)
 
 CRAP is a human-led methodology, specification and toolset for recording how software comes to be the way it is: what was decided, why, who proposed it, what the humans and the agents each contributed, what was challenged, what evidence changed minds, and who accepted responsibility. It works the same whether you write every line yourself or delegate most of the implementation to AI agents.
 
@@ -32,8 +32,8 @@ CRAP does not measure contribution as a percentage of generated lines. It record
 CRAP needs Node.js 22 or later and has no dependencies, so there is nothing to install:
 
 ```sh
-git clone https://github.com/PixelQubed/CRAP.git
-cd CRAP
+git clone https://github.com/PixelQubed/crap.git
+cd crap
 npm test
 ```
 
