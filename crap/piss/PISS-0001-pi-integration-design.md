@@ -7,7 +7,7 @@ date: 2026-12-20
 classification: public
 origin: inferred
 verification: unverified
-refs: [CRAP-0007, SIGH-0006, PISS-0004]
+refs: [CRAP-0007, SIGH-0006, PISS-0004, SIGH-0015]
 ---
 
 # PISS-0001: Pi integration design
@@ -37,4 +37,4 @@ Run the integration on real work for a defined period, then compare it with the 
 
 ## Outcome
 
-Open. It awaits the owner's review and P1 implementation.
+Open. On 20 December 2026 the owner approved a pilot in one workspace ([SIGH-0015](../sigh/SIGH-0015-owner-approves-the-pi-pilot.md)), and it was applied the same day. The skill was registered in that workspace only, not shared with every session, so that the pilot stays in scope. The trial against [PISS-0004](PISS-0004-provenance-cost-stays-proportionate.md) has not been run, so the proposal is not yet validated.
