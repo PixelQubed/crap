@@ -8,18 +8,25 @@ A project's records live in a `crap/` folder at its root:
 crap/
   config.json     optional: classifications and publication settings
   README.md       optional: the project's disclosure entry point
-  decisions/      CRAP-nnnn-<slug>.md
-  piss/           PISS-nnnn-<slug>.md
-  snitch/         SNITCH-nnnn-<slug>.md
-  sigh/           SIGH-nnnn-<slug>.md
-  evidence/       EV-nnnn-<slug>.md
+  decisions/      CRAP-<key>-<slug>.md
+  piss/           PISS-<key>-<slug>.md
+  snitch/         SNITCH-<key>-<slug>.md
+  sigh/           SIGH-<key>-<slug>.md
+  evidence/       EV-<key>-<slug>.md
 ```
 
 Folders without records MAY be omitted.
 
 ## Identifiers
 
-An identifier is a prefix and a number of at least four digits: `CRAP-0001`, `PISS-0012`, `SNITCH-0003`, `SIGH-0001`, `EV-0042`. Identifiers MUST be unique within a project and MUST NOT be reused, even after a record is superseded. A file name MUST start with its identifier followed by `-`.
+An identifier consists of the type prefix, a hyphen and a key. Readers MUST accept both forms in every identifier and reference field.
+
+- New keys use an uppercase `R` and 24 lowercase hexadecimal digits, for example `CRAP-R0123456789abcdef01234567`. Writers MUST generate 12 fresh random bytes per record using the operating system's random source. Independent branches can allocate IDs offline.
+- Existing numeric keys have at least four decimal digits, for example `CRAP-0001` or `EV-0042`. Keep them unchanged, including leading zeroes.
+
+Treat IDs as opaque, case-sensitive strings. They MUST be unique within a project and MUST NOT be reused, even after a record is superseded. A file name MUST start with its identifier followed by `-`. References use the complete ID without the slug. ID order does not imply chronology.
+
+Duplicate IDs invalidate the store. A reader MUST NOT select a target for an ambiguous reference. See [parallel work and recovery](../cli.md#parallel-work-and-recovery).
 
 ## Format
 

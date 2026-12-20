@@ -6,6 +6,10 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 First published on 20 December 2026 as [PixelQubed/crap](https://github.com/PixelQubed/crap), at commit `bed659c` ([SIGH-0014](crap/sigh/SIGH-0014-owner-publishes-crap.md)).
 
+### Fixed
+
+- Independent branches and concurrent writers now allocate random IDs for all five record types. Existing numeric records remain valid. Upgrade all clients and CI before writing new records. Ambiguous IDs are reported instead of silently selecting one record.
+
 ### Added
 
 - Specification 0.1 (draft): records, CRAP decisions, PISS proposals, SNITCH challenges, SIGH authority, evidence, information governance and progressive disclosure.

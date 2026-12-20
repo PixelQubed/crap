@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 // crap: the CRAP record tool. Namespaced, so it never shadows another command.
 //   crap check   [project] [--links] [--json]   validate records (and, with --links, every Markdown link)
-//   crap new     <type> "<title>" [project]     create a record from its template with the next id
+//   crap new     <type> "<title>" [project]     create a record with a fresh, branch-independent id
 //   crap list    [type] [project] [--status s]  one line per record
 //   crap inspect <id> [project]                 one record's front matter, and what refers to it
 // Exit 0 when clean, 1 when problems were found, 2 when the command cannot run.
 import fs from 'node:fs';
+import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { TYPES, packageRoot, resolveCrapDir, checkRecords, loadRecords } from '../lib/records.mjs';
 import { checkLinks } from '../lib/links.mjs';
@@ -44,9 +45,9 @@ function cmdNew(kind, title, project = '.') {
   const crapDir = resolveCrapDir(project);
   const t = TYPES[type];
   const dir = path.join(crapDir, t.dir);
-  const { records } = loadRecords(crapDir);
-  const used = records.map((r) => r.data.id).filter((id) => id?.startsWith(`${t.prefix}-`)).map((id) => Number(id.split('-')[1]));
-  const id = `${t.prefix}-${String(Math.max(0, ...used) + 1).padStart(4, '0')}`;
+  // Independent branches cannot see each other's counters or locks. Use a fresh
+  // 96-bit value even when two lanes use the same title at the same time.
+  const id = `${t.prefix}-R${randomBytes(12).toString('hex')}`;
   const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
   const file = path.join(dir, `${id}-${slug}.md`);
   const template = fs.readFileSync(path.join(packageRoot, 'templates', `${t.dir === 'decisions' ? 'decision' : t.dir}.md`), 'utf8');
@@ -60,17 +61,20 @@ function cmdList(a, b) {
   const project = type ? b : a;
   const { records } = loadRecords(resolveCrapDir(project ?? '.'));
   const status = opt('--status');
+  const width = records.reduce((n, r) => Math.max(n, r.data.id?.length ?? 0), 12);
   for (const r of records) {
     if (type && r.folderType !== type) continue;
     if (status && r.data.status !== status) continue;
-    console.log(`${(r.data.id ?? '?').padEnd(12)} ${(r.data.status ?? '?').padEnd(11)} ${(r.data.classification ?? '?').padEnd(12)} ${r.data.title ?? r.name}`);
+    console.log(`${(r.data.id ?? '?').padEnd(width)} ${(r.data.status ?? '?').padEnd(11)} ${(r.data.classification ?? '?').padEnd(12)} ${r.data.title ?? r.name}`);
   }
 }
 
 function cmdInspect(id, project = '.') {
   if (!id) die('usage: crap inspect <id> [project]');
   const { records } = loadRecords(resolveCrapDir(project));
-  const rec = records.find((r) => r.data.id === id);
+  const matches = records.filter((r) => r.data.id === id);
+  if (matches.length > 1) die(`ambiguous id ${id}: ${matches.map((r) => rel(r.file)).join(', ')}`);
+  const [rec] = matches;
   if (!rec) die(`no record ${id}`);
   console.log(rel(rec.file));
   console.log(formatFrontMatter(rec.data));

@@ -7,7 +7,7 @@ The maintainer's preferred user-facing syntax is verb-first (`check crap`). Beca
 | Command | Status | Behaviour |
 |---|---|---|
 | `crap check [project] [--links] [--json]` | implemented | Validate front matter, rules across records and links. Exit 0 when clean, 1 when problems are found, 2 when it cannot run. |
-| `crap new <crap\|piss\|snitch\|sigh\|evidence> "<title>"` | implemented | Create a record from its template with the next free id. Never overwrites a file. |
+| `crap new <crap\|piss\|snitch\|sigh\|evidence> "<title>" [project]` | implemented | Create a record with a fresh random ID and print its path. Never overwrites a file. |
 | `crap list [type] [--status s]` | implemented | One line per record |
 | `crap inspect <id>` | implemented | One record's front matter, and which records refer to it |
 | `crap init` | planned | Create `crap/` with `config.json` and a disclosure README. Refuses if `crap/` exists. |
@@ -22,6 +22,14 @@ The maintainer's preferred user-facing syntax is verb-first (`check crap`). Beca
 | `crap review piss <id>`, `crap promote piss <id>` | planned | Mark a proposal reviewed; create a decision draft from a proposal and set `promoted_to` once the decision exists |
 
 `crap inspect piss`, `crap inspect snitch` and `crap inspect sigh` are `crap list` filtered by type.
+
+### Parallel work and recovery
+
+Upgrade all writers, readers and CI together before creating new records. Older tools only understand numeric IDs. Existing files and references need no migration. Read the ID from the created file instead of predicting it from the branch or record count.
+
+Each lane can create records independently, even with identical titles. Run `crap check --links` on the merged tree. Changes to an existing shared file, including a hand-written index, still need normal Git conflict resolution.
+
+If older branches already allocated the same ID, `check` reports the duplicate and `inspect` refuses to choose a record. Use the original branch histories to establish which references belong together. Keep the published record stable. On the other branch, use `crap new` to allocate a fresh ID, transfer the original content and metadata, update that branch's references and Markdown links, and retire the conflicting draft before merging. Never replace the shared ID across the whole tree. If the intended target is unclear, ask the authors before changing it.
 
 ### `evacuate`: safe relocation
 
