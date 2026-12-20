@@ -9,6 +9,7 @@ CRAP is harness-independent: records are files, and the tool is a command. An in
 - **Read by id.** Agents start from `crap list` or an index, then `crap inspect` single records. Nobody ingests the whole history.
 - **Record at the significance threshold.** Only significant decisions, genuine challenges and real human authority are recorded ([proportionality](../methodology.md#proportionality)).
 - **Reuse what the harness already keeps.** If the harness already records owner requirements, gate results or reviews, records reference them rather than copying them.
+- **The user chooses, per project.** Agents record only in projects the user has not opted out of. The choice is kept in the user's own settings, not in the repository, so collaborators are unaffected. Proposed in [PISS-0005](../../crap/piss/PISS-0005-let-users-opt-projects-in-or-out-of-crap.md).
 - **Never widen access.** CRAP classifications and recipients map onto the harness's existing routing and isolation. An integration never lets an agent see what its route could not see before.
 
 ## By role
