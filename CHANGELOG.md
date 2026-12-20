@@ -4,6 +4,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## Unreleased
 
+First published on 20 December 2026 as [PixelQubed/crap](https://github.com/PixelQubed/crap), at commit `bed659c` ([SIGH-0014](crap/sigh/SIGH-0014-owner-publishes-crap.md)).
+
 ### Added
 
 - Specification 0.1 (draft): records, CRAP decisions, PISS proposals, SNITCH challenges, SIGH authority, evidence, information governance and progressive disclosure.
