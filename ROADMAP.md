@@ -16,7 +16,8 @@ Priorities, not dates. Each phase lists what it depends on. CRAP adds no databas
 | Initial Pi integration design | done, [integration/pi.md](docs/integration/pi.md) |
 | Record checker, creation, listing and inspection | done early (planned for P1), [cli.md](docs/cli.md) |
 | Licensing | done, [CRAP-0011](crap/decisions/CRAP-0011-licence.md) |
-| Pre-publication audit | done; publication awaits the maintainer's review |
+| Pre-publication audit | done |
+| Publication | done, 20 December 2026, [SIGH-0014](crap/sigh/SIGH-0014-owner-publishes-crap.md) |
 
 ## P1: practical tooling
 
