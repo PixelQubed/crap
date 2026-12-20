@@ -49,6 +49,8 @@ node bin/crap.mjs inspect CRAP-0001                            # one record, and
 
 Records live in a project's `crap/` folder as Markdown with a small front-matter block. They are meant to be read by people first, then by tools and agents. See the [specification](docs/spec/README.md), the [methodology](docs/methodology.md) and the [example project](examples/hypothetical-project/crap/README.md).
 
+**Working on parallel branches?** Each `crap new` allocates its own random ID offline. Existing numeric IDs remain valid. Upgrade every writer and checker before using the new format. [Parallel work and recovery](docs/cli.md#parallel-work-and-recovery)
+
 ## Status
 
 Pre-release (0.1.0). The specification, templates, schema and record checker exist. Disclosure generation, information filtering and harness integrations are planned; see the [roadmap](ROADMAP.md).

@@ -63,8 +63,9 @@ test('the command exits 0 when clean, 1 on problems and 2 when it cannot run', (
   assert.equal(crap('check', root).status, 2, 'missing crap/ folder');
   assert.equal(crap('frobnicate').status, 2, 'unknown command');
   assert.equal(crap('new', 'nonsense', 'x', root).status, 2, 'unknown record type');
-  crap('new', 'crap', 'A decision', root);
-  const file = path.join(root, 'crap/decisions/CRAP-0001-a-decision.md');
+  const created = crap('new', 'crap', 'A decision', root);
+  assert.equal(created.status, 0, created.stderr);
+  const file = path.resolve(created.stdout.trim());
   fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('status: proposed', 'status: accepted'));
   const r = crap('check', root, '--json');
   assert.equal(r.status, 1);

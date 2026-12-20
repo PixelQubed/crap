@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { execFile, spawnSync } from 'node:child_process';
+import { promisify } from 'node:util';
 import { checkRecords, packageRoot } from '../lib/records.mjs';
 import { parseRecord, FrontMatterError } from '../lib/frontmatter.mjs';
 import { checkLinks } from '../lib/links.mjs';
@@ -107,11 +108,96 @@ test('the schema interpreter refuses keywords it does not implement', () => {
   assert.throws(() => assertSupported({ type: 'object', properties: { a: { oneOf: [] } } }), /unsupported schema keyword "oneOf"/);
 });
 
-test('crap new numbers records and produces records that pass', () => {
+test('crap new creates all five types and preserves repeated titles', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'crap-new-'));
   const run = (...a) => spawnSync(process.execPath, [path.join(packageRoot, 'bin/crap.mjs'), ...a], { encoding: 'utf8' });
   for (const kind of ['crap', 'crap', 'piss', 'snitch', 'sigh', 'evidence']) assert.equal(run('new', kind, `A ${kind} record`, root).status, 0);
-  assert.ok(fs.existsSync(path.join(root, 'crap/decisions/CRAP-0002-a-crap-record.md')));
+  const names = fs.readdirSync(path.join(root, 'crap/decisions'));
+  assert.equal(names.length, 2);
+  for (const name of names) assert.match(name, /^CRAP-R[0-9a-f]{24}-a-crap-record\.md$/);
   const check = run('check', root);
   assert.equal(check.status, 0, check.stdout);
+});
+
+const cli = path.join(packageRoot, 'bin/crap.mjs');
+const runAsync = promisify(execFile);
+async function create(root, type, title) {
+  const { stdout } = await runAsync(process.execPath, [cli, 'new', type, title, root]);
+  const file = path.resolve(stdout.trim());
+  const { data } = parseRecord(fs.readFileSync(file, 'utf8'));
+  assert.match(data.id, /^[A-Z]+-R[0-9a-f]{24}$/);
+  assert.ok(path.basename(file).startsWith(data.id + '-'));
+  return { file, id: data.id };
+}
+
+test('independent lanes merge identical titles without losing records or crossing authority links', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'crap-lanes-'));
+  const merged = path.join(root, 'merged');
+  const lanes = await Promise.all(['alpha', 'beta'].map(async (name) => {
+    const dir = path.join(root, name);
+    const [d, a] = await Promise.all([create(dir, 'crap', 'Cache design'), create(dir, 'sigh', 'Accept cache')]);
+    fs.writeFileSync(a.file, fs.readFileSync(a.file, 'utf8').replace('kind: objective', 'kind: acceptance'));
+    fs.writeFileSync(d.file, fs.readFileSync(d.file, 'utf8')
+      .replace('status: proposed', 'status: accepted').replace('authority: none', 'authority: ' + a.id));
+    assert.deepEqual(problems(path.join(dir, 'crap')), []);
+    return { dir, d, a };
+  }));
+  for (const { dir, d, a } of lanes) for (const { file } of [d, a]) {
+    const target = path.join(merged, path.relative(dir, file));
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.copyFileSync(file, target, fs.constants.COPYFILE_EXCL);
+  }
+  const checked = checkRecords(path.join(merged, 'crap'));
+  assert.deepEqual(checked.problems, []);
+  assert.equal(new Set(checked.records.map(r => r.data.id)).size, 4);
+  for (const { d, a } of lanes) {
+    const { stdout } = await runAsync(process.execPath, [cli, 'inspect', a.id, merged]);
+    assert.equal(stdout.trim().split('\n').at(-1), 'referenced by: ' + d.id);
+  }
+});
+
+test('simultaneous writers in one checkout keep every record', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'crap-writers-'));
+  const writers = Array.from({ length: 8 }, () => create(root, 'evidence', 'Same experiment'));
+  const ids = (await Promise.all(writers)).map(r => r.id);
+  assert.equal(new Set(ids).size, writers.length);
+  const checked = checkRecords(path.join(root, 'crap'));
+  assert.deepEqual(checked.problems, []);
+  assert.equal(checked.records.length, writers.length);
+});
+
+test('legacy and random ids coexist across reference fields and retain type restrictions', () => {
+  const a = 'SIGH-R123456789abcdef012345678';
+  const d = 'CRAP-R0123456789abcdef01234567';
+  const e = 'EV-Rabcdef0123456789abcdef01';
+  const files = {
+    [`sigh/${a}-approval.md`]: sigh(a, { refs: ['CRAP-0001', d] }),
+    [`evidence/${e}-test.md`]: ev(e),
+    'decisions/CRAP-0001-old.md': decision('CRAP-0001', { status: 'superseded', superseded_by: d }),
+    [`decisions/${d}-new.md`]: decision(d, { status: 'accepted', authority: a, supersedes: ['CRAP-0001'],
+      derived_from: [e], evidence: [e], declassified_by: a, refs: ['PISS-0001'] }),
+    'piss/PISS-0001-idea.md': { id: 'PISS-0001', type: 'proposal', title: 'An idea', status: 'promoted',
+      date: '2026-12-20', classification: 'public', promoted_to: d, origin: 'inferred', verification: 'unverified' },
+  };
+  assert.deepEqual(problems(project(files)), []);
+  files['decisions/CRAP-0001-old.md'].evidence = [a];
+  assert.match(problems(project(files)).join('\n'), /evidence\[0\]/);
+  for (const id of ['CRAP-R1234', d + 'a', d.toUpperCase(), d.replace('-R', '-r')]) {
+    assert.match(problems(project({ [`decisions/${id}-invalid.md`]: decision(id) })).join('\n'), /does not match/);
+  }
+});
+
+test('a duplicate authority is ambiguous for both check and inspect', () => {
+  const dir = project({
+    'sigh/SIGH-0001-a.md': sigh('SIGH-0001', { status: 'revoked' }),
+    'sigh/SIGH-0001-b.md': sigh('SIGH-0001'),
+    'decisions/CRAP-0001-x.md': decision('CRAP-0001', { status: 'accepted', authority: 'SIGH-0001' }),
+  });
+  const errors = problems(dir).join('\n');
+  assert.match(errors, /duplicate id SIGH-0001/);
+  assert.match(errors, /authority: SIGH-0001 is ambiguous/);
+  const result = spawnSync(process.execPath, [cli, 'inspect', 'SIGH-0001', dir], { encoding: 'utf8' });
+  assert.equal(result.status, 2);
+  assert.equal(result.stdout, '');
+  assert.match(result.stderr, /ambiguous id SIGH-0001.*a\.md.*b\.md/);
 });
