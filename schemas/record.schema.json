@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/PixelQubed/CRAP/blob/main/schemas/record.schema.json",
+  "title": "CRAP record front matter",
+  "description": "Front matter shared by CRAP decisions, PISS proposals, SNITCH challenges, SIGH authority records and evidence records. Rules that span records (references, authority, classification inheritance) are in docs/spec/records.md and enforced by `crap check`.",
+  "type": "object",
+  "required": ["id", "type", "title", "status", "date", "classification"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "pattern": "^(CRAP|PISS|SNITCH|SIGH|EV)-[0-9]{4,}$" },
+    "type": { "enum": ["decision", "proposal", "challenge", "authority", "evidence"] },
+    "title": { "type": "string", "minLength": 3, "maxLength": 120 },
+    "status": { "type": "string" },
+    "date": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+    "classification": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+    "recipients": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+    "origin": { "enum": ["observed", "documented", "derived", "inferred", "human-specified", "unknown"] },
+    "verification": { "enum": ["unverified", "partially-verified", "verified", "disputed", "refuted", "superseded"] },
+    "proposed_by": { "type": "array", "items": { "enum": ["human", "agent", "reviewer", "external"] } },
+    "authority": { "type": "string", "pattern": "^(SIGH-[0-9]{4,}|none)$" },
+    "kind": { "enum": ["objective", "constraint", "decision", "delegation", "override", "review", "acceptance", "rejection"] },
+    "by": { "type": "string", "minLength": 1 },
+    "challenger": { "enum": ["human", "agent", "reviewer", "evidence"] },
+    "challenged": { "enum": ["human", "agent", "reviewer", "evidence"] },
+    "promoted_to": { "type": "string", "pattern": "^CRAP-[0-9]{4,}$" },
+    "refs": { "type": "array", "items": { "type": "string", "pattern": "^(CRAP|PISS|SNITCH|SIGH|EV)-[0-9]{4,}$" } },
+    "evidence": { "type": "array", "items": { "type": "string", "pattern": "^EV-[0-9]{4,}$" } },
+    "derived_from": { "type": "array", "items": { "type": "string", "pattern": "^(CRAP|PISS|SNITCH|SIGH|EV)-[0-9]{4,}$" } },
+    "supersedes": { "type": "array", "items": { "type": "string", "pattern": "^(CRAP|PISS|SNITCH|SIGH|EV)-[0-9]{4,}$" } },
+    "superseded_by": { "type": "string", "pattern": "^(CRAP|PISS|SNITCH|SIGH|EV)-[0-9]{4,}$" },
+    "declassified_by": { "type": "string", "pattern": "^SIGH-[0-9]{4,}$" },
+    "commits": { "type": "array", "items": { "type": "string", "pattern": "^[0-9a-f]{7,40}$" } }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "type": { "const": "decision" } } },
+      "then": {
+        "required": ["proposed_by", "authority"],
+        "properties": {
+          "id": { "pattern": "^CRAP-" },
+          "status": { "enum": ["proposed", "accepted", "rejected", "superseded"] }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "type": { "const": "proposal" } } },
+      "then": {
+        "required": ["origin", "verification"],
+        "properties": {
+          "id": { "pattern": "^PISS-" },
+          "status": { "enum": ["open", "accepted", "rejected", "superseded", "deferred", "promoted"] }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "type": { "const": "challenge" } } },
+      "then": {
+        "required": ["challenger", "challenged"],
+        "properties": {
+          "id": { "pattern": "^SNITCH-" },
+          "status": { "enum": ["open", "resolved"] }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "type": { "const": "authority" } } },
+      "then": {
+        "required": ["kind", "by"],
+        "properties": {
+          "id": { "pattern": "^SIGH-" },
+          "status": { "enum": ["active", "superseded", "revoked"] }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "type": { "const": "evidence" } } },
+      "then": {
+        "required": ["origin", "verification"],
+        "properties": {
+          "id": { "pattern": "^EV-" },
+          "status": { "enum": ["current", "superseded", "withdrawn"] }
+        }
+      }
+    }
+  ]
+}

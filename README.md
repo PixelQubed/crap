@@ -1,0 +1,74 @@
+# CRAP
+
+**CRAP Records Architectural Provenance**
+
+*Git blame tells you who. CRAP tells you why.*
+
+![This project gives a CRAP](https://img.shields.io/badge/this%20project-gives%20a%20CRAP-7b5a3c)
+
+CRAP is a human-led methodology, specification and toolset for recording how software comes to be the way it is: what was decided, why, who proposed it, what the humans and the agents each contributed, what was challenged, what evidence changed minds, and who accepted responsibility. It works the same whether you write every line yourself or delegate most of the implementation to AI agents.
+
+Get your CRAP together.
+
+## The family
+
+| Component | Recursive acronym | Records |
+|---|---|---|
+| **CRAP** | CRAP Records Architectural Provenance | Decisions, with contributions, alternatives, evidence, consequences and revisions |
+| **PISS** | PISS Is Still Speculative | Hypotheses, proposals, research questions and unverified expectations |
+| **SNITCH** | SNITCH Notes Instances That Challenged Hypotheses | Disagreements, corrections, failed hypotheses and evidence that changed direction |
+| **SIGH** | SIGH Is Guided by Humans | Human objectives, constraints, delegated scopes, overrides, reviews and acceptances |
+
+Evidence records (`EV`) sit underneath all four, separating where a claim came from (its *origin*) from how well it has been checked (its *verification*).
+
+## What a reviewer can establish
+
+What was built and why. Who proposed the approach. What the human contributed: architecture, direction, research, experiments, criticism, creative decisions, verification or code. What the agents contributed. Which alternatives were considered. Where humans challenged agents, and where agents challenged humans. Which assumptions proved wrong, and which evidence changed a decision. How correctness was established. Who accepted responsibility.
+
+CRAP does not measure contribution as a percentage of generated lines. It records contributions as what they were.
+
+## Quick start
+
+CRAP needs Node.js 22 or later and has no dependencies.
+
+```sh
+node bin/crap.mjs new crap "Use SQLite for the local cache"   # a decision, status proposed
+node bin/crap.mjs new sigh "Owner accepts the cache design"   # the human authority that accepts it
+node bin/crap.mjs check                                        # validate records, references and authority
+node bin/crap.mjs list piss                                    # open questions at a glance
+node bin/crap.mjs inspect CRAP-0001                            # one record, and what refers to it
+```
+
+Records live in a project's `crap/` folder as Markdown with a small front-matter block. They are meant to be read by people first, then by tools and agents. See the [specification](docs/spec/README.md), the [methodology](docs/methodology.md) and the [example project](examples/hypothetical-project/crap/README.md).
+
+## Status
+
+Pre-release (0.1.0). The specification, templates, schema and record checker exist. Disclosure generation, information filtering and harness integrations are planned; see the [roadmap](ROADMAP.md). No licence has been chosen yet, so the project is not yet open for reuse.
+
+## How this project is made
+
+CRAP is directed by its human maintainer, who sets its objectives, decides its architecture and is responsible for every release. AI agents help with research, drafting, implementation and review, within limits the maintainer sets. CRAP is developed with CRAP: its own decisions, proposals, challenges and authority records are in [`crap/`](crap/README.md), and its first case study is itself.
+
+## Acknowledgements
+
+The recursive naming convention used throughout this project was inspired by [Wine](https://www.winehq.org/) (Wine Is Not an Emulator).
+
+My sincere thanks to the Wine developers and contributors for their extraordinary work in software compatibility, preservation and interoperability, and for demonstrating that serious engineering and a good sense of humour can coexist.
+
+Without Wine, I may never have been inspired to PISS and CRAP all over my own work.
+
+CRAP is not affiliated with or endorsed by the Wine project. More in [ACKNOWLEDGEMENTS.md](ACKNOWLEDGEMENTS.md); related work is in [prior art](docs/prior-art.md).
+
+## Repository
+
+| Path | Contents |
+|---|---|
+| [docs/methodology.md](docs/methodology.md) | The methodology: principles, roles, workflow and proportionality |
+| [docs/spec/](docs/spec/README.md) | The specification: records, the four components, evidence, governance and disclosure |
+| [docs/architecture.md](docs/architecture.md) | How the specification, tooling and integrations fit together |
+| [docs/cli.md](docs/cli.md) | The command-line design, including the optional verb-first shell integration |
+| [docs/integration/](docs/integration/README.md) | Integrating CRAP with agent harnesses, with Pi as the reference |
+| [docs/prior-art.md](docs/prior-art.md) | Related work, and what CRAP does and does not add |
+| [templates/](templates/) | Record and disclosure templates |
+| [schemas/](schemas/record.schema.json) | The record front-matter schema |
+| [crap/](crap/README.md) | CRAP's own records |

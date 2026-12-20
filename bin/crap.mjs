@@ -1,0 +1,90 @@
+#!/usr/bin/env node
+// crap: the CRAP record tool. Namespaced, so it never shadows another command.
+//   crap check   [project] [--links] [--json]   validate records (and, with --links, every Markdown link)
+//   crap new     <type> "<title>" [project]     create a record from its template with the next id
+//   crap list    [type] [project] [--status s]  one line per record
+//   crap inspect <id> [project]                 one record's front matter, and what refers to it
+// Exit 0 when clean, 1 when problems were found, 2 when the command cannot run.
+import fs from 'node:fs';
+import path from 'node:path';
+import { TYPES, packageRoot, resolveCrapDir, checkRecords, loadRecords } from '../lib/records.mjs';
+import { checkLinks } from '../lib/links.mjs';
+import { formatFrontMatter } from '../lib/frontmatter.mjs';
+
+const ALIASES = { crap: 'decision', decision: 'decision', piss: 'proposal', proposal: 'proposal', snitch: 'challenge', challenge: 'challenge', sigh: 'authority', authority: 'authority', evidence: 'evidence', ev: 'evidence' };
+const argv = process.argv.slice(2);
+const flags = new Set(argv.filter((a) => a.startsWith('--') && !a.includes('=')));
+const opt = (name) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : undefined; };
+const positional = argv.filter((a, i) => !a.startsWith('--') && argv[i - 1] !== '--status');
+const die = (msg) => { console.error(`crap: ${msg}`); process.exit(2); };
+const rel = (f) => path.relative(process.cwd(), f) || f;
+
+const [command, ...rest] = positional;
+const today = () => new Date().toISOString().slice(0, 10);
+
+function cmdCheck(project = '.') {
+  const root = path.resolve(project);
+  const crapDir = resolveCrapDir(root);
+  if (!fs.existsSync(crapDir)) die(`no crap/ folder in ${rel(root)}; create one with "crap new"`);
+  const { records, problems } = checkRecords(crapDir);
+  // Records' own links always; with --links, every Markdown file in the project.
+  const linkProblems = checkLinks(flags.has('--links') ? path.dirname(crapDir) : crapDir);
+  const all = [...problems, ...linkProblems];
+  if (flags.has('--json')) console.log(JSON.stringify({ records: records.length, problems: all.map((p) => ({ ...p, file: rel(p.file) })) }, null, 1));
+  else {
+    for (const p of all) console.log(`  ${rel(p.file)}${p.line ? `:${p.line}` : ''}  ${p.message}`);
+    console.log(all.length ? `crap check: ${all.length} problem${all.length === 1 ? '' : 's'} in ${records.length} records` : `crap check: ${records.length} records, no problems${flags.has('--links') ? ', all links resolve' : ''}`);
+  }
+  process.exit(all.length ? 1 : 0);
+}
+
+function cmdNew(kind, title, project = '.') {
+  const type = ALIASES[kind];
+  if (!type || !title) die('usage: crap new <crap|piss|snitch|sigh|evidence> "<title>" [project]');
+  const crapDir = resolveCrapDir(project);
+  const t = TYPES[type];
+  const dir = path.join(crapDir, t.dir);
+  const { records } = loadRecords(crapDir);
+  const used = records.map((r) => r.data.id).filter((id) => id?.startsWith(`${t.prefix}-`)).map((id) => Number(id.split('-')[1]));
+  const id = `${t.prefix}-${String(Math.max(0, ...used) + 1).padStart(4, '0')}`;
+  const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
+  const file = path.join(dir, `${id}-${slug}.md`);
+  const template = fs.readFileSync(path.join(packageRoot, 'templates', `${t.dir === 'decisions' ? 'decision' : t.dir}.md`), 'utf8');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(file, template.replaceAll('{{id}}', id).replaceAll('{{title}}', title.replace(/\n/g, ' ')).replaceAll('{{date}}', today()), { flag: 'wx' });
+  console.log(rel(file));
+}
+
+function cmdList(a, b) {
+  const type = ALIASES[a];
+  const project = type ? b : a;
+  const { records } = loadRecords(resolveCrapDir(project ?? '.'));
+  const status = opt('--status');
+  for (const r of records) {
+    if (type && r.folderType !== type) continue;
+    if (status && r.data.status !== status) continue;
+    console.log(`${(r.data.id ?? '?').padEnd(12)} ${(r.data.status ?? '?').padEnd(11)} ${(r.data.classification ?? '?').padEnd(12)} ${r.data.title ?? r.name}`);
+  }
+}
+
+function cmdInspect(id, project = '.') {
+  if (!id) die('usage: crap inspect <id> [project]');
+  const { records } = loadRecords(resolveCrapDir(project));
+  const rec = records.find((r) => r.data.id === id);
+  if (!rec) die(`no record ${id}`);
+  console.log(rel(rec.file));
+  console.log(formatFrontMatter(rec.data));
+  const inbound = records.filter((r) => Object.values(r.data).some((v) => (Array.isArray(v) ? v.includes(id) : v === id)) && r !== rec);
+  if (inbound.length) console.log(`referenced by: ${inbound.map((r) => r.data.id).join(', ')}`);
+}
+
+const help = () => console.log(fs.readFileSync(new URL(import.meta.url), 'utf8').split('\n').slice(1, 8).map((l) => l.replace(/^\/\/ ?/, '')).join('\n'));
+
+switch (command) {
+  case 'check': cmdCheck(rest[0]); break;
+  case 'new': cmdNew(rest[0], rest[1], rest[2]); break;
+  case 'list': cmdList(rest[0], rest[1]); break;
+  case 'inspect': cmdInspect(rest[0], rest[1]); break;
+  case undefined: case 'help': help(); break;
+  default: die(`unknown command "${command}"; try "crap help"`);
+}

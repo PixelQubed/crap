@@ -1,0 +1,117 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { checkRecords, packageRoot } from '../lib/records.mjs';
+import { parseRecord, FrontMatterError } from '../lib/frontmatter.mjs';
+import { checkLinks } from '../lib/links.mjs';
+import { assertSupported } from '../lib/schema.mjs';
+
+const SECTIONS = {
+  decisions: ['Problem', 'Human contribution', 'Agent contribution', 'Alternatives', 'Challenges', 'Evidence', 'Decision', 'Consequences', 'Revisions'],
+  piss: ['Proposal', 'Rationale', 'Assumptions', 'Validation', 'Outcome'],
+  snitch: ['Original position', 'Challenge', 'Evidence', 'Resolution', 'What was learned'],
+  sigh: ['Statement', 'Scope'],
+  evidence: ['Claim', 'Source', 'Reproduction'],
+};
+
+/** Build a throwaway project: records is { 'decisions/CRAP-0001-x.md': {front matter} }. */
+function project(records, config) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'crap-test-'));
+  for (const [rel, data] of Object.entries(records)) {
+    const file = path.join(root, 'crap', rel);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    const fm = Object.entries(data).map(([k, v]) => `${k}: ${Array.isArray(v) ? `[${v.join(', ')}]` : v}`).join('\n');
+    const body = SECTIONS[rel.split('/')[0]].map((s) => `## ${s}\n\nText.\n`).join('\n');
+    fs.writeFileSync(file, `---\n${fm}\n---\n\n# ${data.id}\n\n${body}`);
+  }
+  if (config) fs.writeFileSync(path.join(root, 'crap', 'config.json'), JSON.stringify(config));
+  return path.join(root, 'crap');
+}
+const problems = (crapDir) => checkRecords(crapDir).problems.map((p) => p.message);
+
+const sigh = (id, extra = {}) => ({ id, type: 'authority', title: 'Owner objective', status: 'active', date: '2026-12-20', classification: 'public', kind: 'acceptance', by: 'owner', ...extra });
+const decision = (id, extra = {}) => ({ id, type: 'decision', title: 'A decision', status: 'proposed', date: '2026-12-20', classification: 'public', proposed_by: ['agent'], authority: 'none', ...extra });
+const ev = (id, extra = {}) => ({ id, type: 'evidence', title: 'Some evidence', status: 'current', date: '2026-12-20', classification: 'public', origin: 'observed', verification: 'verified', ...extra });
+
+test("CRAP's own records and the example project pass", () => {
+  assert.deepEqual(problems(path.join(packageRoot, 'crap')), []);
+  assert.deepEqual(problems(path.join(packageRoot, 'examples/hypothetical-project/crap')), []);
+});
+
+test('every Markdown link in the repository resolves', () => {
+  assert.deepEqual(checkLinks(packageRoot).map((p) => `${path.relative(packageRoot, p.file)}:${p.line} ${p.message}`), []);
+});
+
+test('an accepted decision without a human authority record fails', () => {
+  assert.match(problems(project({ 'decisions/CRAP-0001-a.md': decision('CRAP-0001', { status: 'accepted' }) })).join('\n'), /needs "authority:"/);
+});
+
+test('an accepted decision citing an active SIGH record passes, a revoked one fails', () => {
+  assert.deepEqual(problems(project({ 'decisions/CRAP-0001-a.md': decision('CRAP-0001', { status: 'accepted', authority: 'SIGH-0001' }), 'sigh/SIGH-0001-a.md': sigh('SIGH-0001') })), []);
+  assert.match(problems(project({ 'decisions/CRAP-0001-a.md': decision('CRAP-0001', { status: 'accepted', authority: 'SIGH-0001' }), 'sigh/SIGH-0001-a.md': sigh('SIGH-0001', { status: 'revoked' }) })).join('\n'), /was revoked/);
+});
+
+test('an objective or constraint is context, not approval', () => {
+  for (const kind of ['objective', 'constraint']) {
+    const p = problems(project({ 'decisions/CRAP-0001-a.md': decision('CRAP-0001', { status: 'accepted', authority: 'SIGH-0001' }), 'sigh/SIGH-0001-a.md': sigh('SIGH-0001', { kind }) }));
+    assert.match(p.join('\n'), new RegExp(`is a ${kind}; only`));
+  }
+  assert.deepEqual(problems(project({ 'decisions/CRAP-0001-a.md': decision('CRAP-0001', { status: 'accepted', authority: 'SIGH-0001' }), 'sigh/SIGH-0001-a.md': sigh('SIGH-0001', { kind: 'delegation' }) })), []);
+});
+
+test('an inference cannot be marked verified without evidence', () => {
+  const piss = (extra) => ({ id: 'PISS-0001', type: 'proposal', title: 'A hypothesis', status: 'open', date: '2026-12-20', classification: 'public', origin: 'inferred', verification: 'verified', ...extra });
+  assert.match(problems(project({ 'piss/PISS-0001-a.md': piss({}) })).join('\n'), /cannot be verified without "evidence:"/);
+  assert.deepEqual(problems(project({ 'piss/PISS-0001-a.md': piss({ evidence: ['EV-0001'] }), 'evidence/EV-0001-a.md': ev('EV-0001') })), []);
+});
+
+test('derived content inherits the most restrictive classification unless a human declassifies it', () => {
+  const src = ev('EV-0001', { classification: 'restricted' });
+  assert.match(problems(project({ 'decisions/CRAP-0001-a.md': decision('CRAP-0001', { derived_from: ['EV-0001'] }), 'evidence/EV-0001-a.md': src })).join('\n'), /raise it or cite "declassified_by:"/);
+  assert.deepEqual(problems(project({ 'decisions/CRAP-0001-a.md': decision('CRAP-0001', { derived_from: ['EV-0001'], declassified_by: 'SIGH-0001' }), 'evidence/EV-0001-a.md': src, 'sigh/SIGH-0001-a.md': sigh('SIGH-0001') })), []);
+  // A reference is not derivation: a public decision may cite restricted evidence by id.
+  assert.deepEqual(problems(project({ 'decisions/CRAP-0001-a.md': decision('CRAP-0001', { evidence: ['EV-0001'] }), 'evidence/EV-0001-a.md': src })), []);
+});
+
+test('references, fields, folders and classifications are checked', () => {
+  const p = problems(project({
+    'decisions/CRAP-0001-a.md': decision('CRAP-0001', { refs: ['PISS-0009'], colour: 'brown' }),
+    'piss/CRAP-0002-b.md': decision('CRAP-0002'),
+    'evidence/EV-0001-c.md': ev('EV-0001', { classification: 'secret' }),
+    'sigh/SIGH-0001-d.md': sigh('SIGH-0001', { recipients: ['maintainers'] }),
+  })).join('\n');
+  assert.match(p, /refs: PISS-0009 does not exist/);
+  assert.match(p, /colour is not a recognised field/);
+  assert.match(p, /CRAP-0002 belongs in decisions\//);
+  assert.match(p, /classification "secret" is not in/);
+  assert.match(p, /"recipients:" restricts who may receive it/);
+});
+
+test('front matter outside the subset is rejected', () => {
+  assert.throws(() => parseRecord('---\nid: X\nnested:\n  key: value\n---\n'), FrontMatterError);
+  assert.throws(() => parseRecord('no front matter'), FrontMatterError);
+  assert.deepEqual(parseRecord('---\na: [x, "y, z"]\nb:\n  - one\n---\nbody').data, { a: ['x', 'y, z'], b: ['one'] });
+});
+
+test('broken links and missing anchors are reported', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'crap-links-'));
+  fs.writeFileSync(path.join(root, 'a.md'), '# Title\n\n[ok](a.md#title) [bad](missing.md) [anchor](a.md#nope) [web](https://example.org) `[code](nowhere.md)`\n');
+  const msgs = checkLinks(root).map((p) => p.message);
+  assert.deepEqual(msgs, ['link target not found: missing.md', 'no heading for #nope in a.md']);
+});
+
+test('the schema interpreter refuses keywords it does not implement', () => {
+  assert.throws(() => assertSupported({ type: 'object', properties: { a: { oneOf: [] } } }), /unsupported schema keyword "oneOf"/);
+});
+
+test('crap new numbers records and produces records that pass', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'crap-new-'));
+  const run = (...a) => spawnSync(process.execPath, [path.join(packageRoot, 'bin/crap.mjs'), ...a], { encoding: 'utf8' });
+  for (const kind of ['crap', 'crap', 'piss', 'snitch', 'sigh', 'evidence']) assert.equal(run('new', kind, `A ${kind} record`, root).status, 0);
+  assert.ok(fs.existsSync(path.join(root, 'crap/decisions/CRAP-0002-a-crap-record.md')));
+  const check = run('check', root);
+  assert.equal(check.status, 0, check.stdout);
+});

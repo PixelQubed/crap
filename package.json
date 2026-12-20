@@ -1,0 +1,13 @@
+{
+  "name": "crap",
+  "version": "0.1.0",
+  "private": true,
+  "description": "CRAP Records Architectural Provenance: a methodology, specification and tooling for recording why software is the way it is.",
+  "type": "module",
+  "bin": { "crap": "bin/crap.mjs" },
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test tests/",
+    "check": "node bin/crap.mjs check --links"
+  }
+}

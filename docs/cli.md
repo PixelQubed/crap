@@ -1,0 +1,57 @@
+# Command-line design
+
+The maintainer's preferred user-facing syntax is verb-first (`check crap`). Because a verb-first form needs shell functions named after common verbs, it is offered as an optional, opt-in shell integration that never shadows an existing command ([PISS-0002](../crap/piss/PISS-0002-opt-in-verb-first-shell-integration.md)). Underneath it, and in scripts, CI and documentation, the tool is a conventional namespaced command, `crap <verb>`. The CLI implements the specification; it does not define the methodology.
+
+## The namespaced CLI
+
+| Command | Status | Behaviour |
+|---|---|---|
+| `crap check [project] [--links] [--json]` | implemented | Validate front matter, rules across records and links. Exit 0 when clean, 1 when problems are found, 2 when it cannot run. |
+| `crap new <crap\|piss\|snitch\|sigh\|evidence> "<title>"` | implemented | Create a record from its template with the next free id. Never overwrites a file. |
+| `crap list [type] [--status s]` | implemented | One line per record |
+| `crap inspect <id>` | implemented | One record's front matter, and which records refer to it |
+| `crap init` | planned | Create `crap/` with `config.json` and a disclosure README. Refuses if `crap/` exists. |
+| `crap validate` | planned | The full check for CI: `check --links` plus commit existence for EV `commits`, with JSON output |
+| `crap inspect <id> --origin` | planned | The record's evidence chain: each claim's origin and verification state |
+| `crap collect` | planned | Propose draft EV records from check results (test reports, gate output). Never sets `verified` itself. |
+| `crap analyse` | planned | Report open PISS, unresolved SNITCH, decisions without evidence, stale or superseded references |
+| `crap consolidate` | planned | Regenerate level 3 and level 4 indexes from the records. Never rewrites a record. |
+| `crap export [--public \| --for <recipient>] --to <dir>` | planned | Write a disclosure bundle filtered by classification and recipients, with redactions applied |
+| `crap archive` | planned | Move superseded and withdrawn records to `crap/archive/` with their ids and links intact. Non-destructive and reversible. |
+| `crap evacuate --to <path>` | planned | Relocate the whole record store: see below |
+| `crap review piss <id>`, `crap promote piss <id>` | planned | Mark a proposal reviewed; create a decision draft from a proposal and set `promoted_to` once the decision exists |
+
+`crap inspect piss`, `crap inspect snitch` and `crap inspect sigh` are `crap list` filtered by type.
+
+### `evacuate`: safe relocation
+
+`crap evacuate --to <path>` copies the store to the destination, verifies every file by checksum, writes a manifest, and leaves a pointer README in place of the original. The original is kept in `crap.evacuated-<date>/`. Nothing is permanently deleted; removing the kept copy is a separate, manual act. Without `--to` it does nothing and explains why.
+
+### Destructive operations
+
+No command deletes records. Commands that move files (`archive`, `evacuate`) are explicit, confined to the `crap/` folder they were given, write a manifest, and can be reversed from it.
+
+## Optional verb-first shell integration
+
+| Verb-first | Runs |
+|---|---|
+| `init crap` | `crap init` |
+| `check crap` / `check crap --deep` | `crap check` / `crap validate` |
+| `inspect crap <id>` / `inspect crap --origin <id>` | `crap inspect <id>` / with `--origin` |
+| `collect crap`, `analyse crap`, `validate crap`, `consolidate crap` | the same verb |
+| `export crap --public` | `crap export --public` |
+| `archive crap`, `evacuate crap --to <path>` | the same verb |
+| `inspect piss`, `review piss <id>`, `promote piss <id>` | `crap inspect piss`, `crap review piss`, `crap promote piss` |
+| `inspect snitch`, `inspect sigh` | `crap inspect snitch`, `crap inspect sigh` |
+
+### Feasibility
+
+The verb-first form needs a shell function per verb, named after the verb. Defining `check` or `export` globally would hijack common names, so the integration follows these rules:
+
+1. **Opt in, per session.** PowerShell: `Import-Module Crap.VerbFirst`, removed with `Remove-Module`. POSIX shells: `source crap-verbs.sh`, removed with `crap_verbs_off`. Nothing is added to a profile unless the user adds it.
+2. **Never shadow.** At load time each verb is checked first (`Get-Command <verb>` in PowerShell, `type -t <verb>` in POSIX shells). If anything already has that name (alias, function, cmdlet, builtin or program), that verb is skipped and reported. Aliases are never overwritten.
+3. **Known collisions.** `export` is a builtin in POSIX shells, so `export crap` is never offered there; use `crap export`. In PowerShell, `export` is not a built-in command name, but it is still checked at load time.
+4. **Nouns only.** A verb function acts only when its first argument is `crap`, `piss`, `snitch` or `sigh`. With anything else it prints the `crap` form and does nothing, since it never forwards to another command.
+5. **No cmd.exe macros.** Command Prompt has no safe scoped mechanism, so use `crap <verb>` there.
+
+Verdict: feasible as an opt-in convenience with the rules above. The namespaced CLI is the supported interface in scripts, CI and documentation.
