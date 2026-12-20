@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/PixelQubed/CRAP/blob/main/schemas/record.schema.json",
+  "$id": "https://github.com/PixelQubed/crap/blob/main/schemas/record.schema.json",
   "title": "CRAP record front matter",
   "description": "Front matter shared by CRAP decisions, PISS proposals, SNITCH challenges, SIGH authority records and evidence records. Rules that span records (references, authority, classification inheritance) are in docs/spec/records.md and enforced by `crap check`.",
   "type": "object",

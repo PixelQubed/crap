@@ -3,4 +3,4 @@
 
 This project is developed by <human or team>, who direct its design and are responsible for every release. AI agents assist with <research, implementation, review, documentation: list what applies>, working within limits set by <human or team>. Every change is <reviewed by a person / checked by automated tests / both: say which>.
 
-Decisions and the reasons for them are recorded with [CRAP](https://github.com/PixelQubed/CRAP). The [development methodology](<link to level 2>) explains how humans and agents work together here.
+Decisions and the reasons for them are recorded with [CRAP](https://github.com/PixelQubed/crap). The [development methodology](<link to level 2>) explains how humans and agents work together here.
