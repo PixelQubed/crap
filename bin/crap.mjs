@@ -114,12 +114,12 @@ function cmdCheck(project) {
     records += checked.records.length;
     problems.push(...checked.problems);
     for (const [file, text] of store.texts) texts.set(file, text);
-    if (since) {
-      const history = checkHistory(dirs[i], store, since);
-      problems.push(...history.problems);
-      notes.push(...history.notes);
-    }
   });
+  if (since) {
+    const history = checkHistory({ projectDir, dirs, stores, since, all: values.all });
+    problems.push(...history.problems);
+    notes.push(...history.notes);
+  }
   const nested = values.all ? [] : others.map((dir) =>
     diagnostic('store.nested', dir, `another store, which this check does not read; check it with "crap check ${slash(rel(path.dirname(dir)))}" or use --all`));
   // Records' own links always; with --links, every Markdown file in the project. Files already read are not read again.

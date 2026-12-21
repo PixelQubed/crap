@@ -57,7 +57,7 @@ Records live in a project's `crap/` folder as Markdown with a small front-matter
 
 **Working on parallel branches?** Each `crap new` allocates its own random ID offline. Existing numeric IDs remain valid. Upgrade every writer and checker before using the new format. [Parallel work and recovery](docs/cli.md#parallel-work-and-recovery)
 
-**Reviewing a pull request?** `crap check --links --all --since origin/main` compares the records with the base branch: a record removed, a status moved back, an accepted decision's text changed after the fact, a reused ID and a widened `publishable` are reported, and the decisions the change accepts are listed with their digests. [Checking history](docs/cli.md#checking-history)
+**Reviewing a pull request?** `crap check --links --all --since origin/main` compares the records with the base branch: a record removed, a status moved back, an accepted decision's text changed after the fact, a reused ID and a widened `publishable` are reported, and the decisions the change accepts are listed with their digests. A removed record is only a warning, which does not fail the check, so read the warnings. [Checking history](docs/cli.md#checking-history)
 
 ## Status
 

@@ -69,14 +69,18 @@ A store whose `config.json` has `"public": true` is public: everything in it is 
 crap check --links --all --since origin/main
 ```
 
-It reads the earlier records with `git ls-tree -r --name-only` and `git show`, parses them with the parser that reads the current files, and reports the differences below. It writes nothing, installs no hook and needs no merge driver. With `--all`, each nested store is compared with itself at the same commit; a store that did not exist at the revision has nothing to compare, and its accepted decisions are listed. `<rev>` is resolved once, to a commit. Reading one record costs one `git show`, so a very large store is slower with `--since`.
+It lists the files at the revision with `git ls-tree -r --name-only -z`, reads the record files in one `git cat-file --batch` process, and finds the repository and resolves `<rev>` to one commit with `git rev-parse`. It parses the earlier records with the parser that reads the current files, and reports the differences below. It writes nothing, installs no hook and needs no merge driver. Git is started from the tool's own folder with `-C`, never from the project, and the variables that choose a repository, such as `GIT_DIR`, are not passed to it. Each store is compared with the store at the same path at the commit. With `--all`, every nested store is compared too; a store that did not exist at the revision gets a `history.store` warning, and its accepted decisions are listed. A store at the revision that is gone now, deleted, moved or without its `config.json`, is one `history.removed` warning that names it and its record count, and its records are compared with the records of the same ID in the other stores, so a store that moved with its records is compared, not lost. Without `--all`, that is reported only when the main store did not exist at the revision, which is what a move looks like. Only stores below the project folder are seen. Reading the records costs one Git process, and 2,000 records take a little over a second more than a check without `--since`.
+
+**`history.removed` and `history.store` are warnings, so they do not fail the step.** A removal can be deliberate, so the tool leaves the judgement to the reviewer: read those warnings in the output of the pull request's check, and do not add `--strict` to hide them. The comparison is with one revision. A record removed in one pull request and created again in another, after the first merged, is not seen by the second; this is why the warnings must be read when they appear.
 
 | Code | Severity | Reported when |
 |---|---|---|
-| `history.removed` | warning | A record at `<rev>` is gone. A rename that keeps the ID is not a removal. The message names the ID and the old path. |
+| `history.removed` | warning | A record at `<rev>` is gone. A rename that keeps the ID is not a removal. The message names the ID and the old path. For a store that is gone, the message names the store and its record count. |
+| `history.store` | warning | There was no store at this path at `<rev>`, so nothing was compared. |
 | `history.status` | error | A record's status moved to one that its type does not allow from the old one ([the transitions](spec/records.md#status-transitions)). |
-| `history.decided` | error | A decision that was accepted or rejected at `<rev>`, and still is, has another Decision digest, and no SIGH record added since `<rev>` decides the new text. |
+| `history.decided` | error | A decision that was accepted, rejected or superseded at `<rev>` has another Decision digest, whatever its status is now, and no SIGH record added since `<rev>` decides the new text. |
 | `history.digest` | error | A SIGH record that existed at `<rev>` has another `kind`, Statement or `decides` list. Adding a `decides` list to a record that had none is allowed when it only records what the decisions' `authority` already named ([the exception](spec/governance.md#history)). |
+| `history.frozen` | error | A field that carries authority changed after it was set: `by`, `date`, `revocation`, `revoked_by` or `superseded_by` of a SIGH record, the Scope of a delegation, or the `date` of a decision. A value going from absent to set is not a change. |
 | `history.authority` | error | The `authority` of an accepted, rejected or superseded decision names another record, or none. A decision decided again names the new SIGH record in its Revisions section, and `authority` stays. |
 | `history.reused` | error | An ID that existed at `<rev>` names a record of another type, or one with another `date` and a title that shares no word of three letters or more with the old one ([the rule](spec/governance.md#history)). |
 | `history.publishable` | warning | `publishable` gained a classification, or `public` went from `true` to `false`. |
@@ -84,7 +88,7 @@ It reads the earlier records with `git ls-tree -r --name-only` and `git show`, p
 
 A `history.accepted` note is not a problem: it is not counted, and it never changes the exit code. In human output the notes follow the summary, under `decided since <rev>:`. With `--json`, `check` adds `since`, the revision as given, and `notes`, a list of the notes in the form of a problem, with `status` and `digest`.
 
-`--since` stops with `history.unavailable` and exit 2, and a one-line message, when the project is not in a Git repository, when `<rev>` is not a commit there, and when the clone is shallow and lacks `<rev>`. In CI, fetch enough history first, for example `git fetch --deepen=<n>` or `git fetch --unshallow`, or check out with full history.
+`--since` stops with `history.unavailable` and exit 2, and a one-line message, when the project is not in a Git repository, when `<rev>` is not a commit there, when the clone is shallow and lacks `<rev>`, and when a store is in another Git repository than its project, such as a submodule; check that store as a project of its own. In CI, fetch enough history first, for example `git fetch --deepen=<n>` or `git fetch --unshallow`, or check out with full history.
 
 ### Problems and exit codes
 
@@ -162,9 +166,11 @@ Human output shows each problem as `<file>[:<line>]  [warning: ]<message> [<code
 | `link.missing` | error | A relative link points at a file that does not exist |
 | `link.anchor` | error | A link's `#fragment` matches no heading |
 | `link.malformed` | error | A link target cannot be decoded |
-| `history.removed` | warning | With `--since`: a record at the revision is gone. See [checking history](#checking-history). |
+| `history.removed` | warning | With `--since`: a record, or a whole store, at the revision is gone. See [checking history](#checking-history). |
+| `history.store` | warning | With `--since`: there was no store at this path at the revision, so nothing was compared |
+| `history.frozen` | error | With `--since`: a field that carries authority, or a delegation's Scope, changed after it was set |
 | `history.status` | error | With `--since`: a status moved to one its type does not allow from the old one |
-| `history.decided` | error | With `--since`: an accepted or rejected decision's Decision text changed and no SIGH record added since decides it |
+| `history.decided` | error | With `--since`: the Decision text of a decision that was accepted, rejected or superseded changed and no SIGH record added since decides it |
 | `history.digest` | error | With `--since`: a SIGH record that existed at the revision has another kind, Statement or `decides` list |
 | `history.authority` | error | With `--since`: the `authority` of an accepted, rejected or superseded decision was replaced |
 | `history.reused` | error | With `--since`: an ID that existed at the revision names a different record |
@@ -175,7 +181,7 @@ Human output shows each problem as `<file>[:<line>]  [warning: ]<message> [<code
 | `store.exists` | fatal | `crap init` was run where a store already exists, inside a store's folder or in a folder that a store covers (without `--nested`), or `crap/` is not a folder |
 | `config.invalid` | fatal | `crap/config.json` is not valid JSON, or has values of the wrong type, such as a `format` that is not a whole number of 0 or more, a `public` that is not `true` or `false`, or a public store with no publishable classification |
 | `config.format` | fatal | `crap/config.json` states a store format newer than this tool reads. The message is `this store uses format <n>; upgrade CRAP to read it`. See [store format](#store-format). |
-| `history.unavailable` | fatal | `--since` cannot read the history: the project is not in a Git repository, the revision is not a commit there, or the clone is shallow and lacks it |
+| `history.unavailable` | fatal | `--since` cannot read the history: the project is not in a Git repository, the revision is not a commit there, or the clone is shallow and lacks it, or a store is in another repository than its project, such as a submodule |
 | `internal` | fatal | An unexpected failure |
 
 Reference fields are `refs`, `evidence`, `derived_from`, `supersedes`, `superseded_by`, `promoted_to`, `declassified_by`, `authority` (except `none`), `decides` (the ID before any `@`) and `revoked_by`. Only these count as references in `check` and `inspect`.
