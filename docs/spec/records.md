@@ -50,6 +50,8 @@ An identifier consists of the type prefix, a hyphen and a key. Readers MUST acce
 
 Treat IDs as opaque, case-sensitive strings. They MUST be unique within a project and MUST NOT be reused, even after a record is superseded. A file name MUST be the identifier followed by `-`, a slug and `.md`, or the identifier followed by `.md`. A writer MUST use the identifier alone when the record's classification is not publishable, so that its title does not reach file names, version-control logs or listings, and SHOULD do so when the slug would be empty, such as for a title without ASCII letters or digits. References use the complete ID without the slug. ID order does not imply chronology.
 
+A tool that can read earlier revisions MUST report an ID that names a different record than it did ([history](governance.md#history)).
+
 Duplicate IDs invalidate the store. A reader MUST NOT select a target for an ambiguous reference. See [parallel work and recovery](../cli.md#parallel-work-and-recovery).
 
 ## Format
@@ -93,6 +95,35 @@ Each type requires the second-level headings listed in its document. A section t
 
 Records are never deleted to change history. A superseded record keeps its original content and context, and links its successor with `superseded_by`.
 
+### Status transitions
+
+A record's status moves forward, never back. The table lists, for each type, the statuses a status may change to. A status may also stay as it is. Any other move, such as `accepted` to `proposed`, `superseded` to `accepted`, `revoked` to `active` or `withdrawn` to `current`, is a regression. A regression is undone by a new record: a decision is reversed by a new decision that supersedes it, and a SIGH record that a human withdrew is not made `active` again.
+
+| Type | From | May change to |
+|---|---|---|
+| Decision | `proposed` | `accepted`, `rejected`, `superseded` |
+| | `accepted`, `rejected` | `superseded` |
+| | `superseded` | nothing |
+| Proposal | `open` | `accepted`, `rejected`, `deferred`, `promoted`, `superseded` |
+| | `deferred` | `open`, `accepted`, `rejected`, `promoted`, `superseded` |
+| | `accepted` | `promoted`, `superseded` |
+| | `rejected`, `promoted` | `superseded` |
+| | `superseded` | nothing |
+| Challenge | `open` | `resolved` |
+| | `resolved` | nothing |
+| Authority | `active` | `superseded`, `revoked` |
+| | `superseded` | `revoked` |
+| | `revoked` | nothing |
+| Evidence | `current` | `superseded`, `withdrawn` |
+| | `superseded` | `withdrawn` |
+| | `withdrawn` | nothing |
+
+A snapshot of the records cannot show a regression. `crap check --since <rev>` compares them with an earlier revision and reports one ([governance](governance.md#history)).
+
+### Lists and merges
+
+Write each entry of a list on a line of its own, in the `key:` and `  - item` form, and each entry of a Revisions section as a line of its own, so that two branches that each add an entry change different lines. When both add to the same place, Git reports a conflict. Resolve it by taking the union: keep the lines of both sides, once each. Take the union of a `decides` list only for the entries both sides' SIGH records stand behind. After a merge, run `crap check` on the result.
+
 ## Rules across records
 
 `crap check` enforces these:
@@ -106,5 +137,7 @@ Records are never deleted to change history. A superseded record keeps its origi
 7. **Recipients imply restriction.** A record with `recipients` MUST NOT use a publishable classification.
 8. **Links resolve.** Relative Markdown links in records, and with `--links` in the whole project, point at existing files and headings.
 9. **A public store holds only what may be published.** In a store whose `config.json` has `"public": true`, every record's classification MUST be publishable, and a record's body and every other Markdown file in the store MUST NOT hold a redaction marker, or any other occurrence of `crap:redact`, outside code ([governance](governance.md#public-stores)).
+
+`crap check --since <rev>` adds rules that compare the store with an earlier revision of itself. They are opt-in, and are described under [history](governance.md#history).
 
 `crap check` also warns, and fails only with `--strict`, when a decision's authority was superseded or revoked after it was given, when a record's `declassified_by` names a SIGH record that has been superseded, and when a proposal of `observed`, `documented` or `human-specified` origin is `verified` but cites no `evidence`. A proposal of any other origin in that state fails rule 5. In a store of format 0, the parts of rule 3 that came with format 1, the binding and authority already superseded when it was given, are warnings. Each rule's problem code is listed in [the CLI design](../cli.md#problems-and-exit-codes).

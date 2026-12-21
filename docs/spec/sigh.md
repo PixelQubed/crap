@@ -79,6 +79,8 @@ and the digest `sha256:ff1bf1da650752462bc2ef41b224dc030bc17d4cae82460674cb09cf0
 
 Only the literal Decision section is bound. Markdown outside it can still change what a reader sees as the decision: an HTML comment, a link reference definition used inside the section, or a hard line break, for example. Those are for review.
 
+The binding is checked on the records as they are. An edit to the Decision section together with the SIGH record's digest leaves the two in agreement, so `crap check --since <rev>` compares them with an earlier revision, and reports a SIGH record that was edited after the fact, and a decision whose text changed with no new SIGH record to decide it ([history](governance.md#history)).
+
 The digest shows that the text changed, not who changed it. It does not prove that a human gave the approval; reviewers check that the SIGH record is true.
 
 ## What `crap check` checks

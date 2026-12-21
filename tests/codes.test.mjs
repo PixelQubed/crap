@@ -79,8 +79,9 @@ for (const [code, records, message, count = 1, config] of CASES) {
 }
 
 test('every error code that checking records can produce has a case above', () => {
-  // Codes produced elsewhere: links (checkLinks), unreadable files (tests/cli-consistency.test.mjs) and warnings (tests/store.test.mjs, tests/declassification.test.mjs, tests/evidence.test.mjs).
-  const elsewhere = new Set(['link.missing', 'link.anchor', 'link.malformed', 'file.unreadable']);
+  // Codes produced elsewhere: links (checkLinks), unreadable files (tests/cli-consistency.test.mjs), warnings (tests/store.test.mjs, tests/declassification.test.mjs, tests/evidence.test.mjs)
+  // and the history codes of "check --since", which compare two revisions of a store (tests/history.test.mjs).
+  const elsewhere = new Set(['link.missing', 'link.anchor', 'link.malformed', 'file.unreadable', ...Object.keys(CODES).filter((c) => c.startsWith('history.'))]);
   const expected = Object.entries(CODES).filter(([c, s]) => s === 'error' && !elsewhere.has(c)).map(([c]) => c).sort();
   assert.deepEqual([...new Set(CASES.map(([c]) => c))].sort(), expected);
 });

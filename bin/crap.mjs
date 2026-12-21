@@ -2,7 +2,8 @@
 // crap: the CRAP record tool. Namespaced, so it never shadows another command.
 //   crap init    [project] [--nested] [--json]             create the store: crap/ with config.json and the type folders
 //   crap check   [project] [--links] [--all] [--json]     validate records (and, with --links, every Markdown link;
-//                [--strict]                               with --all, the stores below the project as well)
+//                [--strict] [--since <rev>]               with --all, the stores below the project as well; with
+//                                                          --since, compare with the records at a Git revision)
 //   crap new     <type> "<title>" [project]                create a record with a fresh, branch-independent id
 //                [--classification c] [--by human|agent]   (see "Creating records" in docs/cli.md)
 //   crap list    [type] [project] [--status s]             one line per record
@@ -21,6 +22,7 @@ import { parseArgs } from 'node:util';
 import { findStore, nestedStores, packageRoot, loadConfig, loadStore, checkStore, edges, diagnostic, CrapError } from '../lib/records.mjs';
 import { acceptEntry, formatAccept } from '../lib/accept.mjs';
 import { checkLinks } from '../lib/links.mjs';
+import { resolveSince, checkHistory } from '../lib/history.mjs';
 import { formatFrontMatter } from '../lib/frontmatter.mjs';
 import { escapeUnsafe, escapeJson } from '../lib/text.mjs';
 import { prepareRecord, writeNew } from '../lib/writer.mjs';
@@ -38,7 +40,7 @@ const COMMON = { json: { type: 'boolean' }, strict: { type: 'boolean' } };
 const OPTIONS = new Map(Object.entries({
   init: { json: COMMON.json, nested: { type: 'boolean' } },
   version: { json: COMMON.json },
-  check: { ...COMMON, links: { type: 'boolean' }, all: { type: 'boolean' } },
+  check: { ...COMMON, links: { type: 'boolean' }, all: { type: 'boolean' }, since: { type: 'string' } },
   new: { ...COMMON, by: { type: 'string' }, classification: { type: 'string' } },
   list: { ...COMMON, status: { type: 'string' } },
   inspect: COMMON,
@@ -73,6 +75,8 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const formatProblem = (p) => escapeUnsafe(`  ${rel(p.file)}${p.line ? `:${p.line}` : ''}  ${p.severity === 'warning' ? 'warning: ' : ''}${p.message} [${p.code}]`);
 // Errors fail a command; warnings fail it only with --strict.
 const failed = (problems) => problems.some((p) => p.severity === 'error' || values.strict);
+// A note, such as history.accepted, is for the reader: it is not a problem and has no label.
+const formatNote = (p) => escapeUnsafe(`  ${rel(p.file)}  ${p.message} [${p.code}]`);
 
 /**
  * The store a command works on, which it cannot run without. With a project argument that is the project itself, if it is a
@@ -101,14 +105,21 @@ function cmdCheck(project) {
   const others = nestedStores(projectDir, crapDir);
   const dirs = values.all ? [crapDir, ...others] : [crapDir];
   const stores = dirs.map((dir) => loadStore(dir));
-  const problems = [], texts = new Map();
+  // The revision is resolved once, before any store is compared, so every store is read at the same commit.
+  const since = values.since === undefined ? null : resolveSince(projectDir, values.since);
+  const problems = [], notes = [], texts = new Map();
   let records = 0;
-  for (const store of stores) {
+  stores.forEach((store, i) => {
     const checked = checkStore(store);
     records += checked.records.length;
     problems.push(...checked.problems);
     for (const [file, text] of store.texts) texts.set(file, text);
-  }
+    if (since) {
+      const history = checkHistory(dirs[i], store, since);
+      problems.push(...history.problems);
+      notes.push(...history.notes);
+    }
+  });
   const nested = values.all ? [] : others.map((dir) =>
     diagnostic('store.nested', dir, `another store, which this check does not read; check it with "crap check ${slash(rel(path.dirname(dir)))}" or use --all`));
   // Records' own links always; with --links, every Markdown file in the project. Files already read are not read again.
@@ -119,10 +130,17 @@ function cmdCheck(project) {
   const all = [...problems, ...nested, ...linkProblems];
   const errors = all.filter((p) => p.severity === 'error').length;
   const warnings = all.length - errors;
-  if (values.json) console.log(escapeJson(JSON.stringify({ records, problems: all.map((p) => ({ ...p, file: slash(rel(p.file)) })), errors, warnings }, null, 1)));
-  else {
+  if (values.json) {
+    const out = { records, problems: all.map((p) => ({ ...p, file: slash(rel(p.file)) })), errors, warnings };
+    if (since) Object.assign(out, { since: since.rev, notes: notes.map((p) => ({ ...p, file: slash(rel(p.file)) })) });
+    console.log(escapeJson(JSON.stringify(out, null, 1)));
+  } else {
     for (const p of all) console.log(formatProblem(p));
     console.log(all.length ? `crap check: ${plural(errors, 'error')}, ${plural(warnings, 'warning')} in ${records} records` : `crap check: ${records} records, no problems${values.links ? ', all links resolve' : ''}`);
+    if (since) {
+      console.log(escapeUnsafe(`decided since ${since.rev}: ${notes.length ? '' : 'none'}`).trimEnd());
+      for (const p of notes) console.log(formatNote(p));
+    }
   }
   process.exitCode = failed(all) ? 1 : 0;
 }

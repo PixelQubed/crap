@@ -6,7 +6,7 @@ The maintainer's preferred user-facing syntax is verb-first (`check crap`). Beca
 
 | Command | Status | Behaviour |
 |---|---|---|
-| `crap check [project] [--links] [--all] [--json] [--strict]` | implemented | Validate front matter, rules across records and links, and in a [public store](#public-stores) that every record may be published. Reports any other store below the project as a `store.nested` warning, or with `--all` checks them too. Exit 0 when clean or with warnings only, 1 when errors are found (or warnings, with `--strict`), 2 when it cannot run. |
+| `crap check [project] [--links] [--all] [--since <rev>] [--json] [--strict]` | implemented | Validate front matter, rules across records and links, and in a [public store](#public-stores) that every record may be published. Reports any other store below the project as a `store.nested` warning, or with `--all` checks them too. With `--since <rev>`, also compares the records with those at a Git revision ([checking history](#checking-history)). Exit 0 when clean or with warnings only, 1 when errors are found (or warnings, with `--strict`), 2 when it cannot run. |
 | `crap new <crap\|piss\|snitch\|sigh\|evidence> "<title>" [project] [--classification <name>] [--by human\|agent]` | implemented | Create a record with a fresh random ID and print its path. Never overwrites a file, and never creates a store: it stops when there is none. A record that may not be published is named by its ID alone. See [creating records](#creating-records). |
 | `crap list [type] [project] [--status s]` | implemented | One line per record. Files that cannot be read and warnings are reported on stderr. Exits 1 when a file cannot be read, or on warnings with `--strict`, and 2 when there is no store. |
 | `crap inspect <id> [project]` | implemented | One record's front matter, and which records refer to it through reference fields. Files that cannot be read and warnings are reported on stderr. Exits 1 when a file cannot be read, or on warnings with `--strict`, and 2 when there is no store or no such record. |
@@ -61,17 +61,43 @@ A store whose `config.json` has `"public": true` is public: everything in it is 
 
 `public` is `true` or `false`; anything else is `config.invalid`, and so is a public store with no publishable classification. When `publishable` is not given, it is `["public"]` if the store has a `public` classification, and otherwise empty. When it is given, each entry must be one of `classifications`, or the store is `config.invalid`. CRAP's own store is public. `check` reads the files as they are now. Earlier commits stay readable in the repository's history, so a store that becomes public, or a record that was fixed, can still publish what an earlier commit held. A check that guards a push must check each outgoing commit, not only the last.
 
+### Checking history
+
+`check` reads the files as they are now, so it cannot see what changed: a record deleted, a status moved backwards, an accepted decision's text rewritten together with the SIGH record that approved it, an ID given to another record, or `publishable` widened. `check --since <rev>` compares the store with the store at the revision `<rev>`, any name Git resolves to a commit. It is opt-in, and it is the step for a pull request in CI, against the branch the pull request will merge into:
+
+```sh
+crap check --links --all --since origin/main
+```
+
+It reads the earlier records with `git ls-tree -r --name-only` and `git show`, parses them with the parser that reads the current files, and reports the differences below. It writes nothing, installs no hook and needs no merge driver. With `--all`, each nested store is compared with itself at the same commit; a store that did not exist at the revision has nothing to compare, and its accepted decisions are listed. `<rev>` is resolved once, to a commit. Reading one record costs one `git show`, so a very large store is slower with `--since`.
+
+| Code | Severity | Reported when |
+|---|---|---|
+| `history.removed` | warning | A record at `<rev>` is gone. A rename that keeps the ID is not a removal. The message names the ID and the old path. |
+| `history.status` | error | A record's status moved to one that its type does not allow from the old one ([the transitions](spec/records.md#status-transitions)). |
+| `history.decided` | error | A decision that was accepted or rejected at `<rev>`, and still is, has another Decision digest, and no SIGH record added since `<rev>` decides the new text. |
+| `history.digest` | error | A SIGH record that existed at `<rev>` has another `kind`, Statement or `decides` list. Adding a `decides` list to a record that had none is allowed when it only records what the decisions' `authority` already named ([the exception](spec/governance.md#history)). |
+| `history.authority` | error | The `authority` of an accepted, rejected or superseded decision names another record, or none. A decision decided again names the new SIGH record in its Revisions section, and `authority` stays. |
+| `history.reused` | error | An ID that existed at `<rev>` names a record of another type, or one with another `date` and a title that shares no word of three letters or more with the old one ([the rule](spec/governance.md#history)). |
+| `history.publishable` | warning | `publishable` gained a classification, or `public` went from `true` to `false`. |
+| `history.accepted` | info | A decision is accepted or rejected now and was not at `<rev>`, or was decided again. A note for the reviewer, with the decision's digest. |
+
+A `history.accepted` note is not a problem: it is not counted, and it never changes the exit code. In human output the notes follow the summary, under `decided since <rev>:`. With `--json`, `check` adds `since`, the revision as given, and `notes`, a list of the notes in the form of a problem, with `status` and `digest`.
+
+`--since` stops with `history.unavailable` and exit 2, and a one-line message, when the project is not in a Git repository, when `<rev>` is not a commit there, and when the clone is shallow and lacks `<rev>`. In CI, fetch enough history first, for example `git fetch --deepen=<n>` or `git fetch --unshallow`, or check out with full history.
+
 ### Problems and exit codes
 
 `check`, `list` and `inspect` find and read the store the same way. Every problem has a stable code and a severity:
 
 - An **error** makes the command exit 1.
 - A **warning** leaves the exit code at 0, unless `--strict` is given. Warnings report rules that need judgement, and rules that came with a later store format than the store's own.
+- An **info** note, `history.accepted`, is for the reader. It is reported apart from the problems, and never changes the exit code, even with `--strict`.
 - A failure that stops the command exits 2, with one line on stderr (`crap: <message>`) and no stack trace.
 
 `list` and `inspect` print what they can read. They report unreadable files and warnings on stderr, and exit 1 when any file could not be read, or when there are warnings and `--strict` is given.
 
-Each command accepts only its own options: `check` takes `--links` and `--all`, `init` takes `--nested`, `new` takes `--by` and `--classification`, `list` takes `--status`, and every command takes `--json`. All but `init` and `version` take `--strict`. A value is given as `--status accepted` or `--status=accepted`. An unknown or misspelt option, a value for an option that takes none, and a missing value stop the command with a `usage` error and exit 2. Arguments after `--` are never read as options, so a title that starts with `-` is written `crap new crap -- "-x title"`.
+Each command accepts only its own options: `check` takes `--links`, `--all` and `--since <rev>`, `init` takes `--nested`, `new` takes `--by` and `--classification`, `list` takes `--status`, and every command takes `--json`. All but `init` and `version` take `--strict`. A value is given as `--status accepted` or `--status=accepted`. An unknown or misspelt option, a value for an option that takes none, and a missing value stop the command with a `usage` error and exit 2. Arguments after `--` are never read as options, so a title that starts with `-` is written `crap new crap -- "-x title"`.
 
 Output from every command shows control characters, line and paragraph separators, and invisible format characters such as bidirectional controls, from records, as escapes such as `\u202e`, so a record cannot change what the terminal displays. JSON output escapes the same characters as `\uXXXX` inside strings, which parse to the original text.
 
@@ -136,11 +162,20 @@ Human output shows each problem as `<file>[:<line>]  [warning: ]<message> [<code
 | `link.missing` | error | A relative link points at a file that does not exist |
 | `link.anchor` | error | A link's `#fragment` matches no heading |
 | `link.malformed` | error | A link target cannot be decoded |
+| `history.removed` | warning | With `--since`: a record at the revision is gone. See [checking history](#checking-history). |
+| `history.status` | error | With `--since`: a status moved to one its type does not allow from the old one |
+| `history.decided` | error | With `--since`: an accepted or rejected decision's Decision text changed and no SIGH record added since decides it |
+| `history.digest` | error | With `--since`: a SIGH record that existed at the revision has another kind, Statement or `decides` list |
+| `history.authority` | error | With `--since`: the `authority` of an accepted, rejected or superseded decision was replaced |
+| `history.reused` | error | With `--since`: an ID that existed at the revision names a different record |
+| `history.publishable` | warning | With `--since`: `publishable` gained a classification, or `public` went from true to false |
+| `history.accepted` | info | With `--since`: a decision became accepted or rejected, or was decided again. A note, outside the counts and the exit code. |
 | `usage` | fatal | The command line is wrong, or names a record that does not exist or cannot be chosen |
 | `store.missing` | fatal | There is no store to read, found as described in [finding the store](#finding-the-store). Run `crap init` to create one. |
 | `store.exists` | fatal | `crap init` was run where a store already exists, inside a store's folder or in a folder that a store covers (without `--nested`), or `crap/` is not a folder |
 | `config.invalid` | fatal | `crap/config.json` is not valid JSON, or has values of the wrong type, such as a `format` that is not a whole number of 0 or more, a `public` that is not `true` or `false`, or a public store with no publishable classification |
 | `config.format` | fatal | `crap/config.json` states a store format newer than this tool reads. The message is `this store uses format <n>; upgrade CRAP to read it`. See [store format](#store-format). |
+| `history.unavailable` | fatal | `--since` cannot read the history: the project is not in a Git repository, the revision is not a commit there, or the clone is shallow and lacks it |
 | `internal` | fatal | An unexpected failure |
 
 Reference fields are `refs`, `evidence`, `derived_from`, `supersedes`, `superseded_by`, `promoted_to`, `declassified_by`, `authority` (except `none`), `decides` (the ID before any `@`) and `revoked_by`. Only these count as references in `check` and `inspect`.
@@ -175,7 +210,7 @@ After a change to an accepted Decision section, `check` reports `binding.digest`
 
 Upgrade all writers, readers and CI together before creating new records. Older tools only understand numeric IDs. Existing files and references need no migration. Read the ID from the created file instead of predicting it from the branch or record count.
 
-Each lane can create records independently, even with identical titles. Run `crap check --links` on the merged tree. Changes to an existing shared file, including a hand-written index, still need normal Git conflict resolution.
+Each lane can create records independently, even with identical titles. Run `crap check --links` on the merged tree, and `crap check --links --all --since <the branch it merges into>` on a pull request ([checking history](#checking-history)). Changes to an existing shared file, including a hand-written index, still need normal Git conflict resolution. Two branches that each add a line to the same list, such as `refs` or `decides`, or to the same Revisions section, conflict in Git, which reports it. Write each list entry and each Revisions entry on a line of its own ([records](spec/records.md#lists-and-merges)), and resolve the conflict by keeping both sides' lines.
 
 If older branches already allocated the same ID, `check` reports the duplicate and `inspect` refuses to choose a record. Use the original branch histories to establish which references belong together. Keep the published record stable. On the other branch, use `crap new` to allocate a fresh ID, transfer the original content and metadata, update that branch's references and Markdown links, and retire the conflicting draft before merging. Never replace the shared ID across the whole tree. If the intended target is unclear, ask the authors before changing it.
 
