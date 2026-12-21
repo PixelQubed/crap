@@ -80,7 +80,7 @@ Human output shows each problem as `<file>[:<line>]  [warning: ]<message> [<code
 | `verification.evidence` | error | A claim is marked verified without the evidence its origin needs |
 | `evidence.self` | error | A record lists itself in `evidence` |
 | `verification.grounding` | error | A `verified` or `partially-verified` claim of `inferred`, `derived` or `unknown` origin has evidence that leads to no current, unrefuted, undisputed evidence of `observed`, `documented` or `human-specified` origin |
-| `verification.uncited` | warning | A proposal is marked `verified` but cites no `evidence` |
+| `verification.uncited` | warning | A proposal of `observed`, `documented` or `human-specified` origin is marked `verified` but cites no `evidence`. For other origins this is a `verification.evidence` error. |
 | `classification.unknown` | error | The classification is not in the configured list |
 | `classification.inheritance` | error | Derived content is less restricted than its source |
 | `classification.recipients` | error | Recipients are named on a publishable record |

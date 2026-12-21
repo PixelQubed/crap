@@ -1,7 +1,7 @@
 // Lineage: supersession links a record to a successor of its own type, both sides agree, and there are no loops.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkRecords } from '../lib/records.mjs';
+import { checkRecords, search } from '../lib/records.mjs';
 import { makeStore } from './helpers.mjs';
 
 function check(records) {
@@ -64,4 +64,36 @@ test('a valid chain passes', () => {
     { id: 'PISS-0102', supersedes: ['PISS-0101'] },
   ];
   assert.deepEqual(problems(records), []);
+});
+
+test('in a chain A to B to C where C is proposed, only B is flagged', () => {
+  const records = [
+    replaced('CRAP-0101', 'CRAP-0102'),
+    replaced('CRAP-0102', 'CRAP-0103', ['CRAP-0101']),
+    { id: 'CRAP-0103', supersedes: ['CRAP-0102'] },
+  ];
+  assert.deepEqual(problems(records), [['lineage.successor', 'CRAP-0102']]);
+});
+
+test('a loop reached through a tail is reported once', () => {
+  const records = [
+    replaced('EV-0101', 'EV-0102'),
+    replaced('EV-0102', 'EV-0103', ['EV-0101', 'EV-0103']),
+    replaced('EV-0103', 'EV-0102', ['EV-0102']),
+  ];
+  assert.deepEqual(check(records).map((p) => [p.code, p.id, p.message]), [['lineage.cycle', 'EV-0102', '"superseded_by:" forms a loop: EV-0102 -> EV-0103 -> EV-0102']]);
+});
+
+test('search() follows a chain of 100,000 records without overflowing the stack', () => {
+  const n = 100000;
+  const data = new Map(Array.from({ length: n }, (_, i) => [`N${i}`, i + 1 < n ? { superseded_by: `N${i + 1}` } : {}]));
+  const chain = search('N0', ['superseded_by'], (id) => data.get(id));
+  assert.equal(chain.reached.length, n - 1);
+  assert.equal(chain.reached.at(-1), `N${n - 1}`);
+  assert.equal(chain.cycle, null);
+  // Closing the chain into a loop is found, with every id in it.
+  data.get(`N${n - 1}`).superseded_by = 'N0';
+  const loop = search('N0', ['superseded_by'], (id) => data.get(id));
+  assert.equal(loop.cycle.length, n + 1);
+  assert.deepEqual([loop.cycle[0], loop.cycle.at(-1)], ['N0', 'N0']);
 });

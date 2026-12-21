@@ -46,3 +46,20 @@ test('an active acceptance declassifies', () => {
 test('a public record may refer to restricted evidence without deriving from it', () => {
   assert.deepEqual(problems([{ id: 'CRAP-0101', refs: ['EV-0101'], evidence: ['EV-0101'] }, restricted]), []);
 });
+
+test('a missing or ambiguous declassifier still fails, with its reference problem only', () => {
+  assert.deepEqual(problems([{ ...summary, declassified_by: 'SIGH-0404' }, restricted]), [['ref.missing', 'error', 'CRAP-0101']]);
+  assert.deepEqual(problems([summary, restricted, { id: 'SIGH-0101', kind: 'acceptance', title: 'One' }, { id: 'SIGH-0101', kind: 'acceptance', title: 'Two' }]),
+    [['id.duplicate', 'error', 'SIGH-0101'], ['ref.ambiguous', 'error', 'CRAP-0101']]);
+});
+
+test('every deciding kind can declassify', () => {
+  for (const kind of ['decision', 'delegation', 'review', 'override', 'acceptance', 'rejection'])
+    assert.deepEqual(problems([summary, restricted, { id: 'SIGH-0101', kind }]), [], kind);
+});
+
+test('a superseded objective fails on its kind, not with the superseded warning', () => {
+  assert.deepEqual(problems([summary, restricted,
+    { id: 'SIGH-0101', kind: 'objective', status: 'superseded', superseded_by: 'SIGH-0102' },
+    { id: 'SIGH-0102', kind: 'objective', supersedes: ['SIGH-0101'] }]), [['declassification.kind', 'error', 'CRAP-0101']]);
+});

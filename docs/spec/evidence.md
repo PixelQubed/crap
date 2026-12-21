@@ -53,7 +53,7 @@ Every evidence record on the way is also `current`, and neither `refuted` nor `d
 
 Only `evidence` counts as support. `refs` and `derived_from` do not. Evidence that contradicts a claim belongs in `refs`, or in a SNITCH record, so that it is not read as support.
 
-A proposal marked `verified` that cites no `evidence` draws a warning, whatever its origin. Evidence records are exempt, because they are the evidence.
+A proposal of `observed`, `documented` or `human-specified` origin marked `verified` that cites no `evidence` draws a warning. A proposal of `inferred`, `derived` or `unknown` origin in that state is an error, by the rule above. Evidence records are exempt from the warning, because they are the evidence.
 
 ## Tying evidence to its conditions
 

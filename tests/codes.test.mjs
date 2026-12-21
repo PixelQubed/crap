@@ -9,20 +9,20 @@ import { makeStore } from './helpers.mjs';
 const acceptance = (extra = {}) => ({ id: 'SIGH-0101', kind: 'acceptance', ...extra });
 const accepted = { id: 'CRAP-0101', status: 'accepted', authority: 'SIGH-0101' };
 
-// [code, records, the message that rule gives]
+// [code, records, the message that rule gives, how many problems with that code the records have (default 1)]
 const CASES = [
   ['parse.frontmatter', [{ id: 'EV-0101', raw: 'no front matter\n' }], /a record must start with/],
   ['schema.invalid', [{ id: 'EV-0101', colour: 'brown' }], /colour is not a recognised field/],
   ['id.duplicate', [{ id: 'EV-0101', title: 'One' }, { id: 'EV-0101', title: 'Two' }], /duplicate id EV-0101/],
-  ['id.folder', [{ id: 'CRAP-0101', type: 'decision', file: 'piss/CRAP-0101-x.md' }], /CRAP-0101 belongs in decisions\//],
+  ['id.folder', [{ id: 'CRAP-0101', type: 'decision', file: 'piss/CRAP-0101-x.md' }], /CRAP-0101 belongs in decisions\//, 2],
   ['id.folder', [{ id: 'EV-0101', type: 'proposal', file: 'evidence/EV-0101-x.md' }], /type "proposal" does not match its folder/],
   ['file.name', [{ id: 'EV-0101', file: 'evidence/EV-0199-x.md' }], /file name must be "EV-0101.md" or start with "EV-0101-"/],
-  ['section.missing', [{ id: 'EV-0101', body: '# EV-0101\n' }], /missing section "## Claim"/],
+  ['section.missing', [{ id: 'EV-0101', body: '# EV-0101\n' }], /missing section "## Claim"/, 3],
   ['ref.missing', [{ id: 'EV-0101', refs: ['PISS-0404'] }], /refs: PISS-0404 does not exist/],
   ['ref.ambiguous', [{ id: 'SIGH-0101', title: 'One' }, { id: 'SIGH-0101', title: 'Two' }, { id: 'EV-0101', refs: ['SIGH-0101'] }], /refs: SIGH-0101 is ambiguous/],
   ['ref.type', [accepted, { id: 'SIGH-0101', type: 'evidence', file: 'evidence/SIGH-0101-x.md' }], /authority: SIGH-0101 is not a SIGH record/],
   ['ref.type', [{ id: 'PISS-0101', status: 'promoted', promoted_to: 'CRAP-0101' }, { id: 'CRAP-0101', type: 'evidence', file: 'evidence/CRAP-0101-x.md' }], /promoted_to: CRAP-0101 is not a decision/],
-  ['ref.type', [{ id: 'EV-0101', declassified_by: 'SIGH-0404' }], /declassified_by: SIGH-0404 is not a SIGH record/],
+  ['ref.type', [{ id: 'EV-0101', declassified_by: 'SIGH-0101' }, { id: 'SIGH-0101', type: 'evidence', file: 'evidence/SIGH-0101-x.md' }], /declassified_by: SIGH-0101 is not a SIGH record/],
   ['authority.missing', [{ id: 'CRAP-0101', status: 'accepted' }], /an accepted decision needs "authority:"/],
   ['authority.revoked', [accepted, acceptance({ status: 'revoked' })], /authority: SIGH-0101 was revoked/],
   ['authority.kind', [accepted, acceptance({ kind: 'objective' })], /SIGH-0101 is a objective; only/],
@@ -35,7 +35,7 @@ const CASES = [
   ['lineage.status', [{ id: 'EV-0101', status: 'superseded' }], /a superseded record needs "superseded_by:"/],
   ['lineage.self', [{ id: 'EV-0101', status: 'superseded', superseded_by: 'EV-0101', supersedes: ['EV-0101'] }], /a record cannot supersede itself/],
   ['lineage.cycle', [{ id: 'EV-0101', status: 'superseded', superseded_by: 'EV-0102', supersedes: ['EV-0102'] }, { id: 'EV-0102', status: 'superseded', superseded_by: 'EV-0101', supersedes: ['EV-0101'] }], /forms a loop: EV-0101 -> EV-0102 -> EV-0101/],
-  ['lineage.type', [{ id: 'EV-0101', status: 'superseded', superseded_by: 'PISS-0101' }, { id: 'PISS-0101', supersedes: ['EV-0101'] }], /superseded_by: PISS-0101 is a proposal record/],
+  ['lineage.type', [{ id: 'EV-0101', status: 'superseded', superseded_by: 'PISS-0101' }, { id: 'PISS-0101', supersedes: ['EV-0101'] }], /superseded_by: PISS-0101 is a proposal record/, 2],
   ['lineage.mismatch', [{ id: 'EV-0101', status: 'superseded', superseded_by: 'EV-0102' }, { id: 'EV-0102' }], /EV-0102 does not list EV-0101 in "supersedes:"/],
   ['lineage.successor', [{ id: 'CRAP-0101', status: 'superseded', superseded_by: 'CRAP-0102' }, { id: 'CRAP-0102', supersedes: ['CRAP-0101'] }], /CRAP-0102 is proposed; only an accepted decision can supersede/],
   ['lineage.status', [{ id: 'EV-0101', superseded_by: 'EV-0102' }, { id: 'EV-0102' }], /"superseded_by:" needs status superseded/],
@@ -49,12 +49,15 @@ const CASES = [
   ['classification.recipients', [{ id: 'EV-0101', recipients: ['maintainers'] }], /"recipients:" restricts who may receive it/],
 ];
 
-for (const [code, records, message] of CASES) {
+for (const [code, records, message, count = 1] of CASES) {
   test(`${code}: ${message.source}`, () => {
     const store = makeStore({ records });
     try {
-      const matching = checkRecords(store.crapDir).problems.filter((p) => message.test(p.message));
-      assert.ok(matching.length, `no problem matches ${message}`);
+      const problems = checkRecords(store.crapDir).problems;
+      const matching = problems.filter((p) => message.test(p.message));
+      assert.equal(matching.length, 1, `exactly one problem matches ${message}`);
+      // A rule reports each problem once: the code appears only as often as the case has distinct problems.
+      assert.equal(problems.filter((p) => p.code === code).length, count, `${code} reported ${count} time(s)`);
       for (const p of matching) {
         assert.equal(p.code, code, p.message);
         assert.equal(p.severity, 'error');

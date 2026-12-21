@@ -1,7 +1,8 @@
 // Verification grounding: a verified inference must lead, through "evidence:" alone, to live evidence that was not inferred.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkRecords } from '../lib/records.mjs';
+import { performance } from 'node:perf_hooks';
+import { checkRecords, checkStore, loadStore } from '../lib/records.mjs';
 import { makeStore, runCrap } from './helpers.mjs';
 
 function check(records) {
@@ -85,4 +86,29 @@ test('a proposal marked verified without evidence is a warning, whatever its ori
   assert.deepEqual(problems([{ id: 'PISS-0101', verification: 'verified' }]), [['verification.evidence', 'PISS-0101']]);
   // Evidence records are the evidence, so observed evidence marked verified is not warned about.
   assert.deepEqual(problems([observed('EV-0101', { verification: 'verified' })]), []);
+});
+
+test('nothing is grounded through an ambiguous evidence id', () => {
+  const records = [claim(['EV-0101']), { id: 'EV-0101', origin: 'derived', evidence: ['EV-0102'] }, observed('EV-0102', { title: 'One' }), observed('EV-0102', { title: 'Two' })];
+  assert.deepEqual(problems(records), [['id.duplicate', 'EV-0102'], ['verification.grounding', 'PISS-0101'], ['ref.ambiguous', 'EV-0101']]);
+  assert.deepEqual(problems([claim(['EV-0102']), observed('EV-0102', { title: 'One' }), observed('EV-0102', { title: 'Two' })]),
+    [['id.duplicate', 'EV-0102'], ['ref.ambiguous', 'PISS-0101'], ['verification.grounding', 'PISS-0101']]);
+});
+
+test('a chain of 5,000 verified derived records ending in observed evidence is grounded, in linear time', () => {
+  const n = 5000;
+  const id = (i) => `EV-${String(i).padStart(4, '0')}`;
+  const records = Array.from({ length: n }, (_, i) => ({ id: id(i + 1), origin: 'derived', verification: 'verified', evidence: [id(i + 2)] }));
+  records.push(observed(id(n + 1)));
+  const store = makeStore({ records });
+  try {
+    const loaded = loadStore(store.crapDir);
+    const start = performance.now();
+    assert.deepEqual(checkStore(loaded).problems, []);
+    // A loose bound: each record is visited once. Visiting the whole remaining chain per claim took seconds.
+    assert.ok(performance.now() - start < 3000, `checkStore took ${Math.round(performance.now() - start)} ms`);
+    // Withdrawing the observed end leaves every record in the chain ungrounded.
+    loaded.byId.get(id(n + 1)).data.status = 'withdrawn';
+    assert.equal(checkStore(loaded).problems.filter((p) => p.code === 'verification.grounding').length, n);
+  } finally { store.cleanup(); }
 });
