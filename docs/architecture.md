@@ -35,7 +35,7 @@ A project with thousands of records is a few megabytes of text. A linear scan va
 
 ## Versioning
 
-The specification and schema are versioned together (0.1 now). Breaking changes to the front matter will come with a migration in the tooling, and records will not be rewritten silently.
+The specification and schema are versioned together (0.2 now). Each store also states its format in `crap/config.json`, so that a tool refuses a store newer than it reads instead of misreading it ([store format](cli.md#store-format)). Breaking changes to the front matter will come with a migration in the tooling, and records will not be rewritten silently.
 
 ## Planned components
 

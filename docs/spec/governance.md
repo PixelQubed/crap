@@ -17,12 +17,13 @@ Each record has one `classification`. The list is configured per project in `cra
 
 ```json
 {
+  "format": 1,
   "classifications": ["public", "project", "research", "restricted", "confidential", "personal"],
   "publishable": ["public"]
 }
 ```
 
-`publishable` lists the classifications that disclosure exports may publish.
+`publishable` lists the classifications that disclosure exports may publish. The other keys are described under [configuration](records.md#configuration).
 
 ## Permitted recipients
 
@@ -40,9 +41,26 @@ A reference is not derivation. A public decision may cite restricted evidence by
 
 Text between `<!-- crap:redact -->` and `<!-- /crap:redact -->` is removed from exports at publishable classifications. Redaction is for incidental detail in an otherwise publishable record. Material that is mostly sensitive belongs in a restricted record that is referenced instead.
 
+Redaction applies only to exports. The record itself still holds the marked text, so a redaction block protects nothing in a store that is published as it stands ([public stores](#public-stores)).
+
 ## Publication eligibility
 
 A record is eligible for publication when its classification is listed in `publishable` and it has no recipients. Exports filter by eligibility deterministically. No model is asked to decide.
+
+## Public stores
+
+A store is public when its `config.json` has `"public": true`. A public store is published as it stands, for example in a public repository, so every record in it is published, with no export in between. A store whose files anyone can read, such as one in a public repository, SHOULD be declared public.
+
+In a public store:
+
+- every record's classification MUST be in `publishable`;
+- a record MUST NOT have `recipients` (as everywhere, a record with recipients cannot be publishable);
+- a record's body MUST NOT hold a redaction marker outside code. A marker is the HTML comment `<!-- crap:redact -->` or `<!-- /crap:redact -->`. A marker shown as text, in a fenced code block or an inline code span, is not a marker;
+- a writer creates new records at a publishable classification, and MUST NOT create one at any other.
+
+A record that may not be published belongs in a store that is not public, kept outside the published repository. In any store, a record whose classification is not publishable is named by its identifier alone, without a slug, so that its title does not reach file names, version-control logs or listings ([identifiers](records.md#identifiers)).
+
+A check of the current files is not enough on its own. Version control keeps every earlier commit readable, so a record that was removed or reclassified, or a store that was made public later, can still publish what an earlier commit held. A guard on publication, such as a hook that runs before a push, MUST check each outgoing commit, not only the last. CRAP's own store is public.
 
 ## Provenance of information
 
@@ -56,4 +74,4 @@ When a genuine restriction prevents some work, record the blocker once, as a SNI
 
 ## Enforcement
 
-`crap check` enforces classification membership, inheritance, the authority behind each declassification, and the recipients rule. Export filtering and redaction are part of the planned tooling ([roadmap](../../ROADMAP.md)). Workspace permissions, such as which folders a tool or agent can read, are the stronger boundary where a harness supports them. CRAP classifications describe intent; permissions enforce it.
+`crap check` enforces classification membership, inheritance, the authority behind each declassification, the recipients rule and, in a public store, the publication rules on the current files. Checking each outgoing commit belongs to the hook or service that publishes them. Export filtering and redaction are part of the planned tooling ([roadmap](../../ROADMAP.md)). Workspace permissions, such as which folders a tool or agent can read, are the stronger boundary where a harness supports them. CRAP classifications describe intent; permissions enforce it.

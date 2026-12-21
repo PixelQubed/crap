@@ -9,7 +9,10 @@ import { makeStore } from './helpers.mjs';
 const acceptance = (extra = {}) => ({ id: 'SIGH-0101', kind: 'acceptance', ...extra });
 const accepted = { id: 'CRAP-0101', status: 'accepted', authority: 'SIGH-0101' };
 
-// [code, records, the message that rule gives, how many problems with that code the records have (default 1)]
+// A store that declares itself public.
+const PUBLIC = { format: 1, classifications: ['public', 'project', 'confidential'], publishable: ['public'], public: true };
+
+// [code, records, the message that rule gives, how many problems with that code the records have (default 1), config.json]
 const CASES = [
   ['parse.frontmatter', [{ id: 'EV-0101', raw: 'no front matter\n' }], /a record must start with/],
   ['schema.invalid', [{ id: 'EV-0101', colour: 'brown' }], /colour is not a recognised field/],
@@ -47,11 +50,13 @@ const CASES = [
   ['classification.unknown', [{ id: 'EV-0101', classification: 'secret' }], /classification "secret" is not in/],
   ['classification.inheritance', [{ id: 'CRAP-0101', derived_from: ['EV-0101'] }, { id: 'EV-0101', classification: 'restricted' }], /raise it or cite "declassified_by:"/],
   ['classification.recipients', [{ id: 'EV-0101', recipients: ['maintainers'] }], /"recipients:" restricts who may receive it/],
+  ['publication.classification', [{ id: 'EV-0101', classification: 'confidential' }], /classification "confidential" is not publishable, and crap\/config\.json declares this store public/, 1, PUBLIC],
+  ['publication.redaction', [{ id: 'EV-0101', sections: { Claim: 'Text.\n\n<!-- crap:redact -->\nA secret.\n<!-- /crap:redact -->' } }], /a "crap:redact" block in a public store publishes the text it marks/, 1, PUBLIC],
 ];
 
-for (const [code, records, message, count = 1] of CASES) {
+for (const [code, records, message, count = 1, config] of CASES) {
   test(`${code}: ${message.source}`, () => {
-    const store = makeStore({ records });
+    const store = makeStore({ records, config });
     try {
       const problems = checkRecords(store.crapDir).problems;
       const matching = problems.filter((p) => message.test(p.message));

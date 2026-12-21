@@ -1,6 +1,6 @@
 # CRAP specification
 
-Version 0.1 (draft). The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
+Version 0.2 (draft). The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
 
 | Document | Defines |
 |---|---|
@@ -17,11 +17,20 @@ The front matter is defined by [`schemas/record.schema.json`](../../schemas/reco
 
 ## Conformance
 
-A project conforms to CRAP 0.1 when:
+A project conforms to CRAP 0.2 when:
 
-1. its records are in a `crap/` folder laid out as in [Records](records.md#layout);
+1. its records are in a `crap/` folder laid out as in [Records](records.md#layout), whose `config.json`, if present, is valid ([Records](records.md#configuration));
 2. every record's front matter validates against the schema;
 3. every rule across records holds; and
 4. no record states human approval that the human did not give.
 
 Rule 4 cannot be fully checked by a tool. The tool checks that approval is always attributed to a specific authority record. People and reviewers check that the record is true.
+
+## Changes in 0.2
+
+- **Random identifiers.** New identifiers use an `R` and 24 random hexadecimal digits, so that independent branches can create records without colliding. Numeric identifiers remain valid, and readers MUST accept both ([Records](records.md#identifiers)).
+- **Store format.** `config.json` states the store's format as `format`, a whole number. A store without it is format 0. Format 1 is the store of version 0.2. A reader of format 1 also reads format 0, which may hold identifiers of either form, because random identifiers came before the marker. A reader MUST refuse a store whose format is higher than it supports, and SHOULD say to upgrade, so that an older tool cannot silently misread a newer store. Each later change that an older reader would misread raises the format ([Records](records.md#configuration)).
+- **Public stores.** `config.json` may declare the store public with `"public": true`. A public store holds only publishable records, without redaction blocks ([Governance](governance.md#public-stores)).
+- **File names.** A record's file may be named by its identifier alone. A writer MUST do so when the record's classification is not publishable ([Records](records.md#identifiers)).
+
+The rules across records were also stated more exactly. The [changelog](../../CHANGELOG.md) lists each change.

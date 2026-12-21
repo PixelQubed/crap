@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { DEFAULT_CONFIG, packageRoot } from '../lib/records.mjs';
+import { DEFAULT_CONFIG, FORMAT, packageRoot } from '../lib/records.mjs';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { runCrap, removeTmp, tmpProject } from './helpers.mjs';
@@ -21,10 +21,11 @@ test('init creates config.json, README.md and the five type folders, and prints 
     assert.deepEqual(names(path.join(root, 'crap')), ['README.md', 'config.json', 'decisions', 'evidence', 'piss', 'sigh', 'snitch']);
     const config = fs.readFileSync(path.join(root, 'crap', 'config.json'), 'utf8');
     const { classifications, publishable } = DEFAULT_CONFIG;
-    assert.deepEqual(JSON.parse(config), { classifications, publishable });
+    assert.deepEqual(JSON.parse(config), { format: FORMAT, classifications, publishable });
     // Written like this repository's own config.json, which init's output must be able to replace line for line.
+    // This repository's store also declares itself public, on a line of its own after these.
     const own = fs.readFileSync(path.join(packageRoot, 'crap', 'config.json'), 'utf8');
-    assert.equal(config.split('\n').slice(0, 2).join('\n'), own.split('\n').slice(0, 2).join('\n'));
+    assert.equal(config.split('\n').slice(0, 3).join('\n'), own.split('\n').slice(0, 3).join('\n'));
     const strict = runCrap(['check', '--links', '--strict'], { cwd: root });
     assert.equal(strict.status, 0, strict.stdout);
     assert.match(strict.stdout, /0 records, no problems, all links resolve/);

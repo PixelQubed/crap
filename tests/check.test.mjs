@@ -115,7 +115,8 @@ test('crap new creates all five types and preserves repeated titles', () => {
   for (const kind of ['crap', 'crap', 'piss', 'snitch', 'sigh', 'evidence']) assert.equal(run('new', kind, `A ${kind} record`, root).status, 0);
   const names = fs.readdirSync(path.join(root, 'crap/decisions'));
   assert.equal(names.length, 2);
-  for (const name of names) assert.match(name, /^CRAP-R[0-9a-f]{24}-a-crap-record\.md$/);
+  // The default classification, project, is not publishable, so the title stays out of the file name.
+  for (const name of names) assert.match(name, /^CRAP-R[0-9a-f]{24}\.md$/);
   const check = run('check', root);
   assert.equal(check.status, 0, check.stdout);
 });
@@ -127,7 +128,8 @@ async function create(root, type, title) {
   const file = path.resolve(stdout.trim());
   const { data } = parseRecord(fs.readFileSync(file, 'utf8'));
   assert.match(data.id, /^[A-Z]+-R[0-9a-f]{24}$/);
-  assert.ok(path.basename(file).startsWith(data.id + '-'));
+  // Named by the id alone: the default classification, project, is not publishable.
+  assert.equal(path.basename(file), `${data.id}.md`);
   return { file, id: data.id };
 }
 

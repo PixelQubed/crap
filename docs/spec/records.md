@@ -6,7 +6,7 @@ A project's records live in a `crap/` folder at its root:
 
 ```
 crap/
-  config.json     classifications and publication settings; marks the folder as a store
+  config.json     format, classifications and publication settings; marks the folder as a store
   README.md       optional: the project's disclosure entry point
   decisions/      CRAP-<key>-<slug>.md
   piss/           PISS-<key>-<slug>.md
@@ -19,6 +19,28 @@ A record's file may also be named by its identifier alone, such as `EV-<key>.md`
 
 Folders without records MAY be omitted. A store is a folder named `crap` that holds `config.json`. Tools find it from a subfolder by looking upwards, as far as the repository root. A tool that is given a folder by name SHOULD also accept a `crap` folder that holds only type folders. See [finding the store](../cli.md#finding-the-store).
 
+## Configuration
+
+`config.json` is a JSON object. Every key is optional:
+
+| Key | Value | Default | Meaning |
+|---|---|---|---|
+| `format` | A whole number, 0 or more | `0` | The store's format. Format 1 is the store of specification 0.2. |
+| `classifications` | A non-empty list of names | The [default list](governance.md#classifications) | The classifications, least to most restrictive |
+| `publishable` | A list of names from `classifications` | `["public"]` | The classifications that may be published |
+| `public` | `true` or `false` | `false` | Whether the store itself is published, for example in a public repository ([governance](governance.md#public-stores)) |
+
+```json
+{
+  "format": 1,
+  "classifications": ["public", "project", "research", "restricted", "confidential", "personal"],
+  "publishable": ["public"],
+  "public": true
+}
+```
+
+A reader MUST read `format` before any other key, and MUST refuse a store whose format is higher than it supports, saying that the tool needs an upgrade. A store without `config.json` is format 0, with the defaults above. A value of the wrong type makes the store unreadable; a tool MUST NOT guess what was meant.
+
 ## Identifiers
 
 An identifier consists of the type prefix, a hyphen and a key. Readers MUST accept both forms in every identifier and reference field.
@@ -26,7 +48,7 @@ An identifier consists of the type prefix, a hyphen and a key. Readers MUST acce
 - New keys use an uppercase `R` and 24 lowercase hexadecimal digits, for example `CRAP-R0123456789abcdef01234567`. Writers MUST generate 12 fresh random bytes per record using the operating system's random source. Independent branches can allocate IDs offline.
 - Existing numeric keys have at least four decimal digits, for example `CRAP-0001` or `EV-0042`. Keep them unchanged, including leading zeroes.
 
-Treat IDs as opaque, case-sensitive strings. They MUST be unique within a project and MUST NOT be reused, even after a record is superseded. A file name MUST be the identifier followed by `-`, a slug and `.md`, or the identifier followed by `.md`. Use the identifier alone when a slug would be empty, such as for a title without ASCII letters or digits, or would disclose a title that must not be published. References use the complete ID without the slug. ID order does not imply chronology.
+Treat IDs as opaque, case-sensitive strings. They MUST be unique within a project and MUST NOT be reused, even after a record is superseded. A file name MUST be the identifier followed by `-`, a slug and `.md`, or the identifier followed by `.md`. A writer MUST use the identifier alone when the record's classification is not publishable, so that its title does not reach file names, version-control logs or listings, and SHOULD do so when the slug would be empty, such as for a title without ASCII letters or digits. References use the complete ID without the slug. ID order does not imply chronology.
 
 Duplicate IDs invalidate the store. A reader MUST NOT select a target for an ambiguous reference. See [parallel work and recovery](../cli.md#parallel-work-and-recovery).
 
@@ -83,5 +105,6 @@ Records are never deleted to change history. A superseded record keeps its origi
 6. **Classification inheritance.** A record MUST be at least as restricted as every record in its `derived_from`, unless `declassified_by` names a SIGH record. That SIGH record MUST NOT be revoked, MUST be of a kind that can decide (rule 3), and MUST NOT be the record itself.
 7. **Recipients imply restriction.** A record with `recipients` MUST NOT use a publishable classification.
 8. **Links resolve.** Relative Markdown links in records, and with `--links` in the whole project, point at existing files and headings.
+9. **A public store holds only what may be published.** In a store whose `config.json` has `"public": true`, every record's classification MUST be publishable, and a record's body MUST NOT hold a redaction marker outside code ([governance](governance.md#public-stores)).
 
 `crap check` also warns, and fails only with `--strict`, when a record's `declassified_by` names a SIGH record that has been superseded, and when a proposal of `observed`, `documented` or `human-specified` origin is `verified` but cites no `evidence`. A proposal of any other origin in that state fails rule 5. Each rule's problem code is listed in [the CLI design](../cli.md#problems-and-exit-codes).
