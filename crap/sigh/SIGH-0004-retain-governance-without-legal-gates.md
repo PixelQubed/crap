@@ -7,6 +7,7 @@ date: 2026-12-20
 classification: public
 kind: decision
 by: owner
+decides: [CRAP-0004, CRAP-0005]
 ---
 
 # SIGH-0004: Retain information governance without recurring legal gates

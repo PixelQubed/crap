@@ -8,7 +8,7 @@
 |---|---|---|
 | `type` | yes | `decision` |
 | `proposed_by` | yes | Who proposed the approach: any of `human`, `agent`, `reviewer`, `external` |
-| `authority` | yes | The SIGH record that accepted or rejected it, or `none` while it is proposed |
+| `authority` | yes | The SIGH record that accepted or rejected it, or `none` while it is proposed. Once set, it is never overwritten: a decision decided again names the new SIGH record in its Revisions section, and the new record names the decision in `decides` ([SIGH](sigh.md#binding-approval-to-a-decision)). |
 
 ## Sections
 
@@ -20,13 +20,13 @@
 | Alternatives | Options considered and why they were not chosen. Link PISS records instead of repeating them. |
 | Challenges | Disagreements and corrections, linked as SNITCH records, or "None recorded." |
 | Evidence | Supporting EV records with their verification state |
-| Decision | What was decided. While `proposed`, this is a recommendation. |
+| Decision | What was decided. While `proposed`, this is a recommendation. Once accepted or rejected, the SIGH record binds this section's text; a change to it needs a new decision by a human. |
 | Consequences | What follows, including costs and risks |
-| Revisions | Dated later changes, each linked to the record that caused it |
+| Revisions | Dated later changes, each linked to the record that caused it, including each SIGH record that decided the decision again |
 
 ## Accepted under delegation
 
-When an owner delegates a scope to agents (a SIGH `delegation`), an agent MAY accept a decision inside that scope by citing the delegation as its authority. The record MUST say in "Human contribution" that the owner has not reviewed it individually, and the owner MAY later accept, revise or reject it with a SIGH `review`, `acceptance` or `rejection`.
+When an owner delegates a scope to agents (a SIGH `delegation`), an agent MAY accept a decision inside that scope by citing the delegation as its authority. The record MUST say in "Human contribution" that the owner has not reviewed it individually, and the owner MAY later accept, revise or reject it with a SIGH `review`, `acceptance` or `rejection`, which names the decision in `decides` with the digest of its Decision section.
 
 ## Contribution attribution
 

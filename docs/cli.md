@@ -10,6 +10,7 @@ The maintainer's preferred user-facing syntax is verb-first (`check crap`). Beca
 | `crap new <crap\|piss\|snitch\|sigh\|evidence> "<title>" [project] [--classification <name>] [--by human\|agent]` | implemented | Create a record with a fresh random ID and print its path. Never overwrites a file, and never creates a store: it stops when there is none. A record that may not be published is named by its ID alone. See [creating records](#creating-records). |
 | `crap list [type] [project] [--status s]` | implemented | One line per record. Files that cannot be read and warnings are reported on stderr. Exits 1 when a file cannot be read, or on warnings with `--strict`, and 2 when there is no store. |
 | `crap inspect <id> [project]` | implemented | One record's front matter, and which records refer to it through reference fields. Files that cannot be read and warnings are reported on stderr. Exits 1 when a file cannot be read, or on warnings with `--strict`, and 2 when there is no store or no such record. |
+| `crap accept <decision> [project] [--json]` | implemented | Print the `decides` line that binds a SIGH acceptance, rejection or review to the decision's current Decision section, for the human's own record. Writes nothing. See [accepting a decision](#accepting-a-decision). |
 | `crap init [project] [--nested] [--json]` | implemented | Create the store, `<project>/crap/`, with `config.json`, a short `README.md` and the five type folders, and print its path. Refuses with exit 2 when a store already covers the folder. See [finding the store](#finding-the-store). |
 | `crap version` | implemented | Print the version from `package.json`. `crap --version` is the same. With `--json`, prints `{ "version": "<version>" }`. |
 | `crap validate` | planned | The full check for CI: `check --links` plus commit existence for EV `commits`, with JSON output |
@@ -26,7 +27,7 @@ The maintainer's preferred user-facing syntax is verb-first (`check crap`). Beca
 
 ### Finding the store
 
-A store is a folder named `crap` that holds `config.json`, which `crap init` writes ([layout](spec/records.md#layout)). A search never takes any other folder for a store, so an ordinary folder that happens to be named `crap` and holds notes in `decisions/` is left alone. When a folder is named on the command line, a `crap/` folder that holds only type folders (the specification lets `config.json` and empty type folders be omitted) is accepted as well, so stores made without `init` keep working. `check`, `new`, `list` and `inspect` find the store the same way:
+A store is a folder named `crap` that holds `config.json`, which `crap init` writes ([layout](spec/records.md#layout)). A search never takes any other folder for a store, so an ordinary folder that happens to be named `crap` and holds notes in `decisions/` is left alone. When a folder is named on the command line, a `crap/` folder that holds only type folders (the specification lets `config.json` and empty type folders be omitted) is accepted as well, so stores made without `init` keep working. `check`, `new`, `list`, `inspect` and `accept` find the store the same way:
 
 - **With a `[project]` argument,** the argument itself if it is a store, otherwise `<project>/crap` if that is a store. It never looks above the argument. `crap new crap "Title" ./crap` and `crap new crap "Title" .` therefore write to the same store. In `crap list crap`, `crap` is the decision type; `crap list ./crap` names the folder.
 - **Without one,** the nearest store found by walking up from the current folder. In each folder, the folder itself is used if it is a store, then its `crap/` folder. The walk stops at the first folder that contains `.git` (a folder or a file), after checking it, and at the file-system root when there is no repository. A store above the repository root is never used, and a command run in a subfolder, such as `docs/`, reads the project's own store.
@@ -46,7 +47,7 @@ With `--json` it prints `{ "store": "crap", "created": ["crap/config.json", ...]
 
 ### Store format
 
-`crap/config.json` states the store's format as `"format": <n>`, a whole number. A store without it is format 0. This tool reads formats 0 and 1, and `crap init` writes `"format": 1`. Format 1 is the store of [specification 0.2](spec/README.md#changes-in-02), with random identifiers. Every command that reads or writes a store, `check` (with `--all`, every store it reads), `new`, `list` and `inspect`, stops with `config.format` and exit 2 when the format is higher, before it reads or writes a record: `this store uses format 2; upgrade CRAP to read it`. A `format` that is not a whole number of 0 or more is `config.invalid`.
+`crap/config.json` states the store's format as `"format": <n>`, a whole number. A store without it is format 0. This tool reads formats 0 and 1, and `crap init` writes `"format": 1`. Format 1 is the store of [specification 0.2](spec/README.md#changes-in-02), with random identifiers and approval binding. The rules that came with format 1 are errors in a store of format 1 and warnings in a store of format 0; the [code table](#problems-and-exit-codes) says which. Every command that reads or writes a store, `check` (with `--all`, every store it reads), `new`, `list`, `inspect` and `accept`, stops with `config.format` and exit 2 when the format is higher, before it reads or writes a record: `this store uses format 2; upgrade CRAP to read it`. A `format` that is not a whole number of 0 or more is `config.invalid`.
 
 ### Public stores
 
@@ -65,7 +66,7 @@ A store whose `config.json` has `"public": true` is public: everything in it is 
 `check`, `list` and `inspect` find and read the store the same way. Every problem has a stable code and a severity:
 
 - An **error** makes the command exit 1.
-- A **warning** leaves the exit code at 0, unless `--strict` is given. Warnings report rules that need judgement.
+- A **warning** leaves the exit code at 0, unless `--strict` is given. Warnings report rules that need judgement, and rules that came with a later store format than the store's own.
 - A failure that stops the command exits 2, with one line on stderr (`crap: <message>`) and no stack trace.
 
 `list` and `inspect` print what they can read. They report unreadable files and warnings on stderr, and exit 1 when any file could not be read, or when there are warnings and `--strict` is given.
@@ -100,10 +101,16 @@ Human output shows each problem as `<file>[:<line>]  [warning: ]<message> [<code
 | `ref.ambiguous` | error | A reference names an ID that more than one record has |
 | `ref.type` | error | A reference names a record of the wrong type |
 | `authority.missing` | error | An accepted or rejected decision names no authority record |
-| `authority.revoked` | error | A decision's authority record was revoked |
-| `authority.kind` | error | The authority record's kind cannot decide, or cannot be cited by a proposed decision |
+| `authority.revoked` | error | A decision's authority record was revoked as void (`revocation: void`), without a `revoked_by` that dates the revocation, or on or before the date the authority was given, and no other active SIGH record decides the decision again |
+| `authority.superseded` | error | A decision's authority record was superseded on or before the date the authority was given, or on a date that is not known, and no other active SIGH record decides the decision again. A warning in a store of format 0. |
+| `authority.ended` | warning | A decision's authority record was superseded or revoked after the authority was given. The decision stands; new decisions cite the authority in force. |
+| `authority.kind` | error | The authority record's kind cannot decide, or cannot be cited by a proposed decision, which may cite an `objective`, `constraint`, `delegation` or `review` |
 | `authority.polarity` | error | An accepted decision names a `rejection`, or a rejected decision an `acceptance` |
 | `authority.placement` | error | A record that is not a decision has an `authority` field |
+| `binding.missing` | error | A decision's authority record does not name it in `decides`. A delegation need not. A warning in a store of format 0. |
+| `binding.digest` | error | The digest in an active acceptance, rejection or review does not match the decision's current Decision section, or the decision has no single Decision section. Reported on the decision, with both digests. A warning in a store of format 0. |
+| `binding.form` | error | `decides` on a record that is not a SIGH record, or on an `objective` or `constraint`; an acceptance or rejection entry without a digest, or the entry of a review that accepted or rejected the decision; a digest on a `decision`, `override` or `delegation`; or the same decision named twice. A warning in a store of format 0. |
+| `binding.target` | error | A `decides` entry names a record that is not a decision. A warning in a store of format 0. |
 | `declassification.self` | error | A record names itself in `declassified_by` |
 | `declassification.revoked` | error | The SIGH record named in `declassified_by` was revoked |
 | `declassification.kind` | error | The SIGH record named in `declassified_by` is an `objective` or `constraint`, which cannot decide |
@@ -134,9 +141,24 @@ Human output shows each problem as `<file>[:<line>]  [warning: ]<message> [<code
 | `store.exists` | fatal | `crap init` was run where a store already exists, inside a store's folder or in a folder that a store covers (without `--nested`), or `crap/` is not a folder |
 | `config.invalid` | fatal | `crap/config.json` is not valid JSON, or has values of the wrong type, such as a `format` that is not a whole number of 0 or more, a `public` that is not `true` or `false`, or a public store with no publishable classification |
 | `config.format` | fatal | `crap/config.json` states a store format newer than this tool reads. The message is `this store uses format <n>; upgrade CRAP to read it`. See [store format](#store-format). |
+| `runtime.unsupported` | fatal | `crap accept` cannot run without the ability to write files: Node.js has no permission model, or the process was given write access |
 | `internal` | fatal | An unexpected failure |
 
-Reference fields are `refs`, `evidence`, `derived_from`, `supersedes`, `superseded_by`, `promoted_to`, `declassified_by` and `authority` (except `none`). Only these count as references in `check` and `inspect`.
+Reference fields are `refs`, `evidence`, `derived_from`, `supersedes`, `superseded_by`, `promoted_to`, `declassified_by`, `authority` (except `none`), `decides` (the ID before any `@`) and `revoked_by`. Only these count as references in `check` and `inspect`.
+
+### Accepting a decision
+
+An acceptance is the human's act, recorded in their own words in a SIGH record. `crap accept <decision>` helps write that record without typing a digest: it prints the `decides` line for the decision's current Decision section, such as
+
+```text
+decides: [CRAP-0007@sha256:a7dade784740fb571edca74c9ce4a3e78a37e06dcccb22c3185a896d041e511d]
+```
+
+on stdout, and on stderr a reminder that the line goes in the SIGH acceptance, rejection or review that quotes the human, and that a `decision`, `override` or `delegation` names the decision by its ID alone. With `--json` it prints `{ "id", "digest", "decides", "line", "note" }` and nothing on stderr. The digest is the one `check` computes ([the decision digest](spec/sigh.md#the-decision-digest)). A record that is not a decision, or a decision without exactly one `## Decision` section, stops it with a `usage` error and exit 2.
+
+`accept` never writes a file, and cannot. It runs under Node.js's permission model with read access only: started without it, it runs itself again in a child process with `--permission --allow-fs-read=*` (`--experimental-permission` on Node.js 22 before 22.13), without `NODE_OPTIONS`, and takes the child's exit code. Started with write access, or on a Node.js without a permission model, it stops with `runtime.unsupported` and exit 2. It does not change the decision's status or `authority`; the person who records the acceptance does.
+
+After a change to an accepted Decision section, `check` reports `binding.digest` with the accepted digest and the current one. Either restore the text, or have the human decide the new text: a new SIGH record, with the line `accept` prints for the new text, that supersedes the first, and an entry in the decision's Revisions section. `authority` keeps naming the first record.
 
 ### Creating records
 

@@ -7,15 +7,20 @@
 //                [--classification c] [--by human|agent]   (see "Creating records" in docs/cli.md)
 //   crap list    [type] [project] [--status s]             one line per record
 //   crap inspect <id> [project]                            one record's front matter, and what refers to it
+//   crap accept  <decision> [project] [--json]             print the "decides:" line that binds a SIGH acceptance,
+//                                                          rejection or review to the decision's current Decision
+//                                                          section; it writes nothing and accepts nothing
 //   crap version                                           the tool's version (also --version)
-// Without a project, check, new, list and inspect find the store by walking up from the current folder, to the repository
-// root; init uses the current folder.
+// Without a project, check, new, list, inspect and accept find the store by walking up from the current folder, to the
+// repository root; init uses the current folder.
 // Exit 0 when clean or with warnings only, 1 when errors were found (or warnings, with --strict),
 // 2 when the command cannot run. Problem codes are listed in docs/cli.md.
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { findStore, nestedStores, packageRoot, loadConfig, loadStore, checkStore, edges, diagnostic, CrapError } from '../lib/records.mjs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { findStore, nestedStores, packageRoot, loadConfig, loadStore, checkStore, edges, decisionDigest, diagnostic, CrapError } from '../lib/records.mjs';
 import { checkLinks } from '../lib/links.mjs';
 import { formatFrontMatter } from '../lib/frontmatter.mjs';
 import { escapeUnsafe, escapeJson } from '../lib/text.mjs';
@@ -38,6 +43,7 @@ const OPTIONS = new Map(Object.entries({
   new: { ...COMMON, by: { type: 'string' }, classification: { type: 'string' } },
   list: { ...COMMON, status: { type: 'string' } },
   inspect: COMMON,
+  accept: COMMON,
 }));
 const argv = process.argv.slice(2);
 // Known before parsing, so that a command line that cannot be parsed is still reported as JSON.
@@ -186,6 +192,46 @@ function cmdInspect(id, project) {
   if (inbound.length) console.log(escapeUnsafe(`referenced by: ${inbound.map((r) => r.data.id).join(', ')}`));
 }
 
+/**
+ * Make sure this process cannot write a file, for "crap accept". Under Node's permission model with read access only, it
+ * can run: returns true. Otherwise the command is run again in a child process under that model, whose exit code this
+ * process takes, and returns false. NODE_OPTIONS is not passed on, so it cannot grant the child write access.
+ */
+function readOnly() {
+  if (process.permission) {
+    if (process.permission.has('fs.write')) die('crap accept must run without write access to files; remove --allow-fs-write', 'runtime.unsupported');
+    return true;
+  }
+  const flag = ['--permission', '--experimental-permission'].find((f) => process.allowedNodeEnvironmentFlags.has(f));
+  if (!flag) die(`crap accept needs the permission model of Node.js ${process.version.startsWith('v22.') ? '22.13' : '22'} or later, so that it cannot write files`, 'runtime.unsupported');
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => k !== 'NODE_OPTIONS'));
+  const r = spawnSync(process.execPath, [flag, '--allow-fs-read=*', '--no-warnings', fileURLToPath(import.meta.url), ...argv], { stdio: 'inherit', env });
+  if (r.error) throw r.error;
+  process.exitCode = r.status ?? 2;
+  return false;
+}
+
+const ACCEPT_NOTE = 'This line goes in the front matter of the SIGH acceptance, rejection or review that quotes the human\'s own words. crap accept writes nothing and accepts nothing. A decision, override or delegation names the decision by its ID alone.';
+
+function cmdAccept(id, project) {
+  if (!id) die('usage: crap accept <decision> [project] [--json]');
+  if (!readOnly()) return;
+  const { records, byId, ambiguous } = loadForReading(project);
+  if (ambiguous.has(id)) die(`ambiguous id ${id}: ${records.filter((r) => r.data.id === id).map((r) => rel(r.file)).join(', ')}`);
+  const rec = byId.get(id);
+  if (!rec) die(`no record ${id}`);
+  if (rec.data.type !== 'decision') die(`${id} is not a decision; only a decision is accepted or rejected`);
+  const { digest, problem } = decisionDigest(rec.body);
+  if (problem) die(`${id} ${problem}; nothing can be bound to it`);
+  const entry = `${id}@${digest}`;
+  const line = `decides: [${entry}]`;
+  if (values.json) console.log(escapeJson(JSON.stringify({ id, digest, decides: entry, line, note: ACCEPT_NOTE }, null, 1)));
+  else {
+    console.log(escapeUnsafe(line));
+    console.error(ACCEPT_NOTE);
+  }
+}
+
 const help = () => {
   // The comment at the top of this file, up to its first line that is not a comment.
   const lines = fs.readFileSync(new URL(import.meta.url), 'utf8').split('\n').slice(1);
@@ -204,6 +250,7 @@ try {
     case 'new': cmdNew(rest[0], rest[1], rest[2]); break;
     case 'list': cmdList(rest[0], rest[1]); break;
     case 'inspect': cmdInspect(rest[0], rest[1]); break;
+    case 'accept': cmdAccept(rest[0], rest[1]); break;
     case undefined: case 'help': help(); break;
     default: die(`unknown command "${command}"; try "crap help"`);
   }

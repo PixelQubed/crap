@@ -66,6 +66,10 @@ A check of the current files is not enough on its own. Version control keeps eve
 
 `derived_from`, `evidence` and `refs` let a reader trace where each piece of information came from, and let tools check inheritance.
 
+## Changes to accepted decisions
+
+A SIGH acceptance, rejection or review binds the Decision section of the decision it decided by a digest of its text ([binding](sigh.md#binding-approval-to-a-decision)). Every other section stays editable. An editorial change outside the Decision section, such as a corrected link or a clearer Problem, needs no new SIGH record. A change inside the Decision section, however small, needs a human to decide the new text in a new SIGH record that supersedes the first and carries the new digest, and an entry in the decision's Revisions section. A record that a human approved is never rewritten to look as if the human approved something else.
+
 ## What CRAP does not do
 
 CRAP is not a legal certification system. It does not interpret law, licences or provider contracts, and does not add recurring gates where an agent judges legal or contractual questions. Existing legal obligations, provider restrictions and safety controls apply unchanged.

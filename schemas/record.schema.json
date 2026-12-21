@@ -29,6 +29,9 @@
     "supersedes": { "type": "array", "items": { "type": "string", "pattern": "^(CRAP|PISS|SNITCH|SIGH|EV)-([0-9]{4,}|R[0-9a-f]{24})$" } },
     "superseded_by": { "type": "string", "pattern": "^(CRAP|PISS|SNITCH|SIGH|EV)-([0-9]{4,}|R[0-9a-f]{24})$" },
     "declassified_by": { "type": "string", "pattern": "^SIGH-([0-9]{4,}|R[0-9a-f]{24})$" },
+    "decides": { "type": "array", "items": { "type": "string", "pattern": "^(CRAP|PISS|SNITCH|SIGH|EV)-([0-9]{4,}|R[0-9a-f]{24})(@sha256:[0-9a-f]{64})?$" } },
+    "revoked_by": { "type": "string", "pattern": "^SIGH-([0-9]{4,}|R[0-9a-f]{24})$" },
+    "revocation": { "enum": ["void"] },
     "commits": { "type": "array", "items": { "type": "string", "pattern": "^[0-9a-f]{7,40}$" } }
   },
   "allOf": [

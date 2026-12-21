@@ -7,6 +7,7 @@ date: 2026-12-20
 classification: public
 kind: decision
 by: owner
+decides: [CRAP-0003]
 ---
 
 # SIGH-0002: Approve the names and the component ecosystem
