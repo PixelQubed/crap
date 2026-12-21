@@ -1,0 +1,5 @@
+{
+  "format": 1,
+  "classifications": ["public", "project", "research", "restricted", "confidential", "personal"],
+  "publishable": ["public"]
+}

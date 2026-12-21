@@ -30,3 +30,5 @@ CRAP is directed by its human maintainer, who decides its architecture, licence 
 - Everything unquoted was written by Claude, and is Claude's reasoning unless it is attributed to someone else.
 
 Open proposals, challenges and evidence: run `node bin/crap.mjs list` from the repository root.
+
+This store is public, as the repository is: [`config.json`](config.json) sets `"public": true`, so `crap check` refuses any record that is not publishable, and any redaction block ([public stores](../docs/spec/governance.md#public-stores)).

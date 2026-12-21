@@ -2,6 +2,8 @@
 
 **Everything in this folder is fictional.** "Quillstone" is an invented offline-first note-taking application. Its people, conversations, decisions and numbers were made up to show how CRAP records fit together. None of it describes real work. CRAP's real records are in [`crap/`](../../../crap/README.md).
 
+Its records are synthetic examples. The store stands for a private project's, so its [`config.json`](config.json) does not declare it public ([public stores](../../../docs/spec/governance.md#public-stores)).
+
 The story it tells:
 
 1. The maintainer sets an objective: notes open instantly on low-end laptops ([SIGH-0001](sigh/SIGH-0001-notes-open-instantly.md)).

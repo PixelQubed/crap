@@ -41,6 +41,20 @@ The origin of a claim says where it came from. It says nothing about whether it 
 
 Origin and verification are independent. A documented claim may be refuted. An inferred claim may later be verified, but only by citing evidence, and that rule is enforced by `crap check`.
 
+## Grounding
+
+A claim of `inferred`, `derived` or `unknown` origin that is `verified` or `partially-verified` MUST be grounded. Its `evidence` leads, directly or through other evidence records, to an evidence record that:
+
+- is `current`, not `withdrawn` or `superseded`;
+- is neither `refuted` nor `disputed`;
+- has `observed`, `documented` or `human-specified` origin.
+
+Every evidence record on the way is also `current`, and neither `refuted` nor `disputed`. A path that returns to the claim does not count, so a claim cannot ground itself, alone or through a loop. A record MUST NOT list itself in `evidence`.
+
+Only `evidence` counts as support. `refs` and `derived_from` do not. Evidence that contradicts a claim belongs in `refs`, or in a SNITCH record, so that it is not read as support.
+
+A proposal of `observed`, `documented` or `human-specified` origin marked `verified` that cites no `evidence` draws a warning. A proposal of `inferred`, `derived` or `unknown` origin in that state is an error, by the rule above. Evidence records are exempt from the warning, because they are the evidence.
+
 ## Tying evidence to its conditions
 
 Measurements and test results SHOULD name the revision, inputs and environment they apply to. A result without its conditions is weaker evidence, and its verification state should say so.

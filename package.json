@@ -15,7 +15,7 @@
   "engines": { "node": ">=22" },
   "scripts": {
     "test": "node --test \"tests/*.test.mjs\"",
-    "check": "node bin/crap.mjs check --links",
+    "check": "node bin/crap.mjs check --links --all",
     "test:scale": "node tests/scale/run.mjs"
   }
 }

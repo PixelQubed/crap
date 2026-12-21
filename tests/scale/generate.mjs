@@ -9,7 +9,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { TYPES } from '../../lib/records.mjs';
+import { TYPES, DEFAULT_CONFIG } from '../../lib/records.mjs';
 import { renderRecord, slugify, removeTmp } from '../helpers.mjs';
 
 // mulberry32: a small seeded generator, so runs are comparable across machines.
@@ -69,8 +69,10 @@ export function generate(n, { seed = 1 } = {}) {
 /** Write generate(n) into a fresh temporary project. */
 export function writeScaleStore(n, { seed = 1, prefix = 'crap-scale-' } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  fs.mkdirSync(path.join(root, '.git'));
   const crapDir = path.join(root, 'crap');
   for (const t of Object.values(TYPES)) fs.mkdirSync(path.join(crapDir, t.dir), { recursive: true });
+  fs.writeFileSync(path.join(crapDir, 'config.json'), `${JSON.stringify(DEFAULT_CONFIG, null, 2)}\n`);
   const specs = generate(n, { seed });
   for (const spec of specs) {
     const { relFile, text } = renderRecord(spec);

@@ -16,7 +16,7 @@ Node.js 22 or later. No dependencies.
 
 ```sh
 npm test         # unit tests, including CRAP's own records and every link in the repository
-npm run check    # crap check --links on this repository
+npm run check    # crap check --links --all on this repository, example project included
 ```
 
 Both must pass before a change is merged.

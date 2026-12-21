@@ -5,7 +5,7 @@ title: {{title}}
 status: proposed
 date: {{date}}
 classification: project
-proposed_by: [agent]
+proposed_by: []
 authority: none
 refs: []
 evidence: []

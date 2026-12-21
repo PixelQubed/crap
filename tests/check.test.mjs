@@ -111,10 +111,12 @@ test('the schema interpreter refuses keywords it does not implement', () => {
 test('crap new creates all five types and preserves repeated titles', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'crap-new-'));
   const run = (...a) => spawnSync(process.execPath, [path.join(packageRoot, 'bin/crap.mjs'), ...a], { encoding: 'utf8' });
+  assert.equal(run('init', root).status, 0);
   for (const kind of ['crap', 'crap', 'piss', 'snitch', 'sigh', 'evidence']) assert.equal(run('new', kind, `A ${kind} record`, root).status, 0);
   const names = fs.readdirSync(path.join(root, 'crap/decisions'));
   assert.equal(names.length, 2);
-  for (const name of names) assert.match(name, /^CRAP-R[0-9a-f]{24}-a-crap-record\.md$/);
+  // The default classification, project, is not publishable, so the title stays out of the file name.
+  for (const name of names) assert.match(name, /^CRAP-R[0-9a-f]{24}\.md$/);
   const check = run('check', root);
   assert.equal(check.status, 0, check.stdout);
 });
@@ -126,7 +128,8 @@ async function create(root, type, title) {
   const file = path.resolve(stdout.trim());
   const { data } = parseRecord(fs.readFileSync(file, 'utf8'));
   assert.match(data.id, /^[A-Z]+-R[0-9a-f]{24}$/);
-  assert.ok(path.basename(file).startsWith(data.id + '-'));
+  // Named by the id alone: the default classification, project, is not publishable.
+  assert.equal(path.basename(file), `${data.id}.md`);
   return { file, id: data.id };
 }
 
@@ -135,6 +138,7 @@ test('independent lanes merge identical titles without losing records or crossin
   const merged = path.join(root, 'merged');
   const lanes = await Promise.all(['alpha', 'beta'].map(async (name) => {
     const dir = path.join(root, name);
+    await runAsync(process.execPath, [cli, 'init', dir]);
     const [d, a] = await Promise.all([create(dir, 'crap', 'Cache design'), create(dir, 'sigh', 'Accept cache')]);
     fs.writeFileSync(a.file, fs.readFileSync(a.file, 'utf8').replace('kind: objective', 'kind: acceptance'));
     fs.writeFileSync(d.file, fs.readFileSync(d.file, 'utf8')
@@ -158,6 +162,7 @@ test('independent lanes merge identical titles without losing records or crossin
 
 test('simultaneous writers in one checkout keep every record', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'crap-writers-'));
+  await runAsync(process.execPath, [cli, 'init', root]);
   const writers = Array.from({ length: 8 }, () => create(root, 'evidence', 'Same experiment'));
   const ids = (await Promise.all(writers)).map(r => r.id);
   assert.equal(new Set(ids).size, writers.length);

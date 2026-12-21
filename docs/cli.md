@@ -6,11 +6,12 @@ The maintainer's preferred user-facing syntax is verb-first (`check crap`). Beca
 
 | Command | Status | Behaviour |
 |---|---|---|
-| `crap check [project] [--links] [--json] [--strict]` | implemented | Validate front matter, rules across records and links. Exit 0 when clean or with warnings only, 1 when errors are found (or warnings, with `--strict`), 2 when it cannot run. |
-| `crap new <crap\|piss\|snitch\|sigh\|evidence> "<title>" [project]` | implemented | Create a record with a fresh random ID and print its path. Never overwrites a file. |
-| `crap list [type] [project] [--status s]` | implemented | One line per record. Files that cannot be read and warnings are reported on stderr. Exits 1 when a file cannot be read, or on warnings with `--strict`, and 2 when there is no `crap/` folder. |
-| `crap inspect <id> [project]` | implemented | One record's front matter, and which records refer to it through reference fields. Files that cannot be read and warnings are reported on stderr. Exits 1 when a file cannot be read, or on warnings with `--strict`, and 2 when there is no `crap/` folder or no such record. |
-| `crap init` | planned | Create `crap/` with `config.json` and a disclosure README. Refuses if `crap/` exists. |
+| `crap check [project] [--links] [--all] [--json] [--strict]` | implemented | Validate front matter, rules across records and links, and in a [public store](#public-stores) that every record may be published. Reports any other store below the project as a `store.nested` warning, or with `--all` checks them too. Exit 0 when clean or with warnings only, 1 when errors are found (or warnings, with `--strict`), 2 when it cannot run. |
+| `crap new <crap\|piss\|snitch\|sigh\|evidence> "<title>" [project] [--classification <name>] [--by human\|agent]` | implemented | Create a record with a fresh random ID and print its path. Never overwrites a file, and never creates a store: it stops when there is none. A record that may not be published is named by its ID alone. See [creating records](#creating-records). |
+| `crap list [type] [project] [--status s]` | implemented | One line per record. Files that cannot be read and warnings are reported on stderr. Exits 1 when a file cannot be read, or on warnings with `--strict`, and 2 when there is no store. |
+| `crap inspect <id> [project]` | implemented | One record's front matter, and which records refer to it through reference fields. Files that cannot be read and warnings are reported on stderr. Exits 1 when a file cannot be read, or on warnings with `--strict`, and 2 when there is no store or no such record. |
+| `crap init [project] [--nested] [--json]` | implemented | Create the store, `<project>/crap/`, with `config.json`, a short `README.md` and the five type folders, and print its path. Refuses with exit 2 when a store already covers the folder. See [finding the store](#finding-the-store). |
+| `crap version` | implemented | Print the version from `package.json`. `crap --version` is the same. With `--json`, prints `{ "version": "<version>" }`. |
 | `crap validate` | planned | The full check for CI: `check --links` plus commit existence for EV `commits`, with JSON output |
 | `crap inspect <id> --origin` | planned | The record's evidence chain: each claim's origin and verification state |
 | `crap collect` | planned | Propose draft EV records from check results (test reports, gate output). Never sets `verified` itself. |
@@ -23,9 +24,45 @@ The maintainer's preferred user-facing syntax is verb-first (`check crap`). Beca
 
 `crap inspect piss`, `crap inspect snitch` and `crap inspect sigh` are `crap list` filtered by type.
 
+### Finding the store
+
+A store is a folder named `crap` that holds `config.json`, which `crap init` writes ([layout](spec/records.md#layout)). A search never takes any other folder for a store, so an ordinary folder that happens to be named `crap` and holds notes in `decisions/` is left alone. When a folder is named on the command line, a `crap/` folder that holds only type folders (the specification lets `config.json` and empty type folders be omitted) is accepted as well, so stores made without `init` keep working. `check`, `new`, `list` and `inspect` find the store the same way:
+
+- **With a `[project]` argument,** the argument itself if it is a store, otherwise `<project>/crap` if that is a store. It never looks above the argument. `crap new crap "Title" ./crap` and `crap new crap "Title" .` therefore write to the same store. In `crap list crap`, `crap` is the decision type; `crap list ./crap` names the folder.
+- **Without one,** the nearest store found by walking up from the current folder. In each folder, the folder itself is used if it is a store, then its `crap/` folder. The walk stops at the first folder that contains `.git` (a folder or a file), after checking it, and at the file-system root when there is no repository. A store above the repository root is never used, and a command run in a subfolder, such as `docs/`, reads the project's own store.
+- **When there is none,** the command stops with `store.missing` and exit 2, and tells you to run `crap init`. **No command other than `init` creates a store.** `new` creates a missing type folder, such as `piss/` in a store that has only `decisions/`, but never `crap/` itself.
+
+`check --links` checks the links of every Markdown file in the store's parent folder, the project.
+
+`crap init [project]` does not walk upwards to choose a folder. It creates the store in `<project>/crap/` (the current folder when no project is given), with `README.md` (a short note on what the folder is), the five type folders and, last, `config.json` with `"format": 1`, the default classifications and `public` as the only publishable one. The store is not public until `"public": true` is added. When the folder named is itself called `crap` and has no `config.json`, such as `crap init ./crap` or `crap init` run inside an empty `crap/`, the store is that folder, not `crap/crap/`. `init` creates only what is missing and never overwrites a file. Because `config.json` is written last, a `crap/` folder that has none is not yet a store, and running `init` again completes it. It refuses with `store.exists` and exit 2:
+
+- when a store already exists at the folder or at `<project>/crap`;
+- when the folder is inside a store's own folder, such as `crap/decisions`, even with `--nested`;
+- when a store found by walking up from the folder, in a parent folder as far as the repository root, already covers it. `--nested` allows a separate store inside the project of another, for example one package of a monorepo.
+
+With `--json` it prints `{ "store": "crap", "created": ["crap/config.json", ...] }`.
+
+`check` reads one store. When other stores exist below the project folder, it reports each as a `store.nested` warning, so a monorepo's root check cannot be mistaken for a check of its packages. Only a folder named `crap` with a `config.json` counts, and the search does not enter `.git`, `node_modules` or any folder below the project that has its own `.git`, such as a submodule, another repository or a worktree. Check a package with `crap check packages/a`, or from inside it, or check every store at once with `check --all`. `--all` validates each nested store found, as `check` does the first, and reports every store's problems together, with paths relative to the current folder. It gives no `store.nested` warning for a store it checked, and counts the records of all of them. With `--links` the links of every Markdown file in the project are checked once.
+
+### Store format
+
+`crap/config.json` states the store's format as `"format": <n>`, a whole number. A store without it is format 0. This tool reads formats 0 and 1, and `crap init` writes `"format": 1`. Format 1 is the store of [specification 0.2](spec/README.md#changes-in-02), with random identifiers. Every command that reads or writes a store, `check` (with `--all`, every store it reads), `new`, `list` and `inspect`, stops with `config.format` and exit 2 when the format is higher, before it reads or writes a record: `this store uses format 2; upgrade CRAP to read it`. A `format` that is not a whole number of 0 or more is `config.invalid`.
+
+### Public stores
+
+A store whose `config.json` has `"public": true` is public: everything in it is published as it stands, for example in a public repository ([governance](spec/governance.md#public-stores)). In a public store:
+
+- `check` reports each record whose classification is not in `publishable` as a `publication.classification` error;
+- `check` reports each redaction block as a `publication.redaction` error, because redaction applies only to exports. It reads each record's body, `crap/README.md` and every other Markdown file under the store, such as those reported as `store.unrecognised`. A marker is an HTML comment, `<!-- crap:redact -->` or `<!-- /crap:redact -->`, in any case and with any spacing inside the comment. A block is reported at its opening marker, and a closing marker with no block open is reported too;
+- `check` also reports, as `publication.redaction`, every other occurrence of the text `crap:redact`, in any case, outside code: in a comment with other words, after a backslash, in plain text. Each is reported once, at its line;
+- only closed fenced code blocks and one-line code spans are code. Where the Markdown is unclear the check reports: a fence that is never closed is not code; a fence counts only when it starts a line with at most three spaces before it, so a marker in a fence inside a block quote or an indented list item is reported; a code span counts only when it opens and closes on one line; and a line that starts with `<` and a letter, `/`, `!` or `?` is taken to start an HTML block, which runs to the next blank line, where code spans and backslash escapes do not apply. To show a marker in a public store, put it in a closed fence or in inline code on one line;
+- `new` defaults to the first publishable classification, and refuses any other with exit 2.
+
+`public` is `true` or `false`; anything else is `config.invalid`, and so is a public store with no publishable classification. When `publishable` is not given, it is `["public"]` if the store has a `public` classification, and otherwise empty. When it is given, each entry must be one of `classifications`, or the store is `config.invalid`. CRAP's own store is public. `check` reads the files as they are now. Earlier commits stay readable in the repository's history, so a store that becomes public, or a record that was fixed, can still publish what an earlier commit held. A check that guards a push must check each outgoing commit, not only the last.
+
 ### Problems and exit codes
 
-`check`, `list` and `inspect` read the store the same way. Every problem has a stable code and a severity:
+`check`, `list` and `inspect` find and read the store the same way. Every problem has a stable code and a severity:
 
 - An **error** makes the command exit 1.
 - A **warning** leaves the exit code at 0, unless `--strict` is given. Warnings report rules that need judgement.
@@ -33,7 +70,9 @@ The maintainer's preferred user-facing syntax is verb-first (`check crap`). Beca
 
 `list` and `inspect` print what they can read. They report unreadable files and warnings on stderr, and exit 1 when any file could not be read, or when there are warnings and `--strict` is given.
 
-Unknown options are not yet rejected: a misspelt flag is ignored, and so is any option written as `--name=value`, including `--status=value`.
+Each command accepts only its own options: `check` takes `--links` and `--all`, `init` takes `--nested`, `new` takes `--by` and `--classification`, `list` takes `--status`, and every command takes `--json`. All but `init` and `version` take `--strict`. A value is given as `--status accepted` or `--status=accepted`. An unknown or misspelt option, a value for an option that takes none, and a missing value stop the command with a `usage` error and exit 2. Arguments after `--` are never read as options, so a title that starts with `-` is written `crap new crap -- "-x title"`.
+
+Output from every command shows control characters, line and paragraph separators, and invisible format characters such as bidirectional controls, from records, as escapes such as `\u202e`, so a record cannot change what the terminal displays. JSON output escapes the same characters as `\uXXXX` inside strings, which parse to the original text.
 
 Human output shows each problem as `<file>[:<line>]  [warning: ]<message> [<code>]`, followed by a summary that counts errors and warnings separately. With `--json`, `check` prints:
 
@@ -55,7 +94,7 @@ Human output shows each problem as `<file>[:<line>]  [warning: ]<message> [<code
 | `schema.invalid` | error | A front-matter field breaks the record schema |
 | `id.duplicate` | error | More than one record has the same ID |
 | `id.folder` | error | The ID prefix or the `type` does not match the record's folder |
-| `file.name` | error | The file name does not start with the record's ID |
+| `file.name` | error | The file name is neither `<id>-<slug>.md` nor `<id>.md` |
 | `section.missing` | error | A required body section is missing |
 | `ref.missing` | error | A reference names a record that does not exist |
 | `ref.ambiguous` | error | A reference names an ID that more than one record has |
@@ -63,21 +102,53 @@ Human output shows each problem as `<file>[:<line>]  [warning: ]<message> [<code
 | `authority.missing` | error | An accepted or rejected decision names no authority record |
 | `authority.revoked` | error | A decision's authority record was revoked |
 | `authority.kind` | error | The authority record's kind cannot decide, or cannot be cited by a proposed decision |
+| `authority.polarity` | error | An accepted decision names a `rejection`, or a rejected decision an `acceptance` |
+| `authority.placement` | error | A record that is not a decision has an `authority` field |
+| `declassification.self` | error | A record names itself in `declassified_by` |
+| `declassification.revoked` | error | The SIGH record named in `declassified_by` was revoked |
+| `declassification.kind` | error | The SIGH record named in `declassified_by` is an `objective` or `constraint`, which cannot decide |
+| `declassification.superseded` | warning | The SIGH record named in `declassified_by` was superseded. Cite the authority in force. |
 | `lineage.status` | error | A lifecycle link and the status disagree |
+| `lineage.self` | error | A record names itself in `supersedes` or `superseded_by` |
+| `lineage.cycle` | error | `superseded_by` links form a loop. The message lists the loop's IDs. |
+| `lineage.type` | error | A record is superseded by, or supersedes, a record of another type |
+| `lineage.mismatch` | error | A record's `superseded_by` names a successor whose `supersedes` does not list it, or the reverse |
+| `lineage.successor` | error | A decision is superseded by a decision that is neither `accepted` nor itself `superseded` |
 | `verification.evidence` | error | A claim is marked verified without the evidence its origin needs |
+| `evidence.self` | error | A record lists itself in `evidence` |
+| `verification.grounding` | error | A `verified` or `partially-verified` claim of `inferred`, `derived` or `unknown` origin has evidence that leads to no current, unrefuted, undisputed evidence of `observed`, `documented` or `human-specified` origin |
+| `verification.uncited` | warning | A proposal of `observed`, `documented` or `human-specified` origin is marked `verified` but cites no `evidence`. For other origins this is a `verification.evidence` error. |
 | `classification.unknown` | error | The classification is not in the configured list |
 | `classification.inheritance` | error | Derived content is less restricted than its source |
 | `classification.recipients` | error | Recipients are named on a publishable record |
+| `publication.classification` | error | The store is public and the record's classification is not publishable. See [public stores](#public-stores). |
+| `publication.redaction` | error | The store is public, and a record's body, `crap/README.md` or another Markdown file under the store has a redaction marker, or another mention of `crap:redact`, outside code. A block is reported at its opening marker, a closing marker with no block open at that marker, and each other mention at its line. |
 | `store.unrecognised` | warning | A Markdown file under `crap/` is not read as a record: it is outside the five type folders, in a subfolder, or not named `.md` in lower case. `crap/README.md` is exempt. |
+| `store.temporary` | warning | A type folder holds a temporary file, `.<id>.tmp-<hex>`, left by an interrupted `crap new`. Delete it once no command is running. |
+| `store.nested` | warning | Another store was found below the project folder, and this check did not read it. The message names its path and the command that checks it. `check --all` reads it, and then gives no warning. |
 | `link.missing` | error | A relative link points at a file that does not exist |
 | `link.anchor` | error | A link's `#fragment` matches no heading |
 | `link.malformed` | error | A link target cannot be decoded |
 | `usage` | fatal | The command line is wrong, or names a record that does not exist or cannot be chosen |
-| `store.missing` | fatal | There is no `crap/` folder to read |
-| `config.invalid` | fatal | `crap/config.json` is not valid JSON, or has values of the wrong type |
+| `store.missing` | fatal | There is no store to read, found as described in [finding the store](#finding-the-store). Run `crap init` to create one. |
+| `store.exists` | fatal | `crap init` was run where a store already exists, inside a store's folder or in a folder that a store covers (without `--nested`), or `crap/` is not a folder |
+| `config.invalid` | fatal | `crap/config.json` is not valid JSON, or has values of the wrong type, such as a `format` that is not a whole number of 0 or more, a `public` that is not `true` or `false`, or a public store with no publishable classification |
+| `config.format` | fatal | `crap/config.json` states a store format newer than this tool reads. The message is `this store uses format <n>; upgrade CRAP to read it`. See [store format](#store-format). |
 | `internal` | fatal | An unexpected failure |
 
 Reference fields are `refs`, `evidence`, `derived_from`, `supersedes`, `superseded_by`, `promoted_to`, `declassified_by` and `authority` (except `none`). Only these count as references in `check` and `inspect`.
+
+### Creating records
+
+`crap new` fills in the type's template from `templates/`, checks the result and only then writes it. When the input cannot make a valid record, it exits 2 with the reason and creates nothing.
+
+- **Title.** The title is stored exactly as given. It is 3 to 120 characters long, counted in Unicode code points, and does not start or end with white space. It cannot contain control characters (U+0000 to U+001F, including tab, line feed and carriage return, U+007F, and U+0080 to U+009F), the line and paragraph separators U+2028 and U+2029, or format characters (Unicode general category Cf), such as the bidirectional controls and marks, zero-width spaces, the byte order mark, the soft hyphen and tag characters. The zero-width joiner U+200D is allowed, because emoji sequences use it. It cannot contain a relative Markdown link, because the title is also the record's heading. Text such as `$&` or `{{date}}` is kept literally, and the title is quoted in the front matter when it would otherwise read back differently.
+- **Check before writing.** The rendered record is read back and must give the same values. It must pass the rules of `crap check` that apply to one record on its own: the schema, its folder, its file name, its classification and its sections.
+- **Classification.** `--classification <name>` sets it, and must be in the store's configured list. Without it, a public store uses its first publishable classification, and any other store uses the template's `project` if the store lists it. Otherwise `new` stops and asks for `--classification`; it never chooses another class. In a public store, a classification that is not publishable stops `new` with a `usage` error, exit 2 and nothing written.
+- **Defaults.** A new decision has `proposed_by: []`, and a new proposal or evidence record has `origin: unknown`, so a record does not claim an author or an observation that nobody stated. `--by human` or `--by agent` sets `proposed_by` on a decision. Other types refuse `--by`.
+- **File name.** `<id>-<slug>.md`, where the slug is the title in lower-case ASCII letters and digits, at most 60 characters. When the classification is not publishable, the file is `<id>.md`, in any store, so that a title that may not be published does not reach file names, Git logs or listings. The template's `project` is not publishable in the default configuration, so a new record there is `<id>.md` unless `--classification public` is given. When the title has no ASCII letters or digits, such as a title in Chinese or Japanese, the file is `<id>.md` too.
+- **Writing.** The record is written to a temporary file, `.<id>.tmp-<hex>`, in the type folder, then linked to its name. Readers never see a partly written record, and an existing file is never replaced. Where the file system has no hard links, the temporary file is renamed instead, after checking that the name is free; another writer could take the name between the check and the rename, which the random ID makes very unlikely. An interrupted `new` can leave the temporary file behind, which `check` reports as `store.temporary`. If the temporary file cannot be removed after the record is in place, `new` still succeeds and warns on stderr.
+- **Long paths.** On Windows, `new` warns on stderr when the record's full path is longer than 259 characters, which some tools cannot open. It still creates the record and exits 0.
 
 ### Parallel work and recovery
 

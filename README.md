@@ -29,23 +29,29 @@ CRAP does not measure contribution as a percentage of generated lines. It record
 
 ## Quick start
 
-CRAP needs Node.js 22 or later and has no dependencies, so there is nothing to install:
+CRAP needs Node.js 22 or later and has no dependencies, so there is nothing to install. Get the tool once, then use it in your own project.
 
 ```sh
 git clone https://github.com/PixelQubed/crap.git
 cd crap
-npm test
+npm test        # optional: the tool's own tests
+npm link        # puts a "crap" command on your path; "npm unlink -g crap" removes it
 ```
 
-Run the tool with `node bin/crap.mjs`. To have a `crap` command on your path, run `npm link` in the clone. `npm unlink -g crap` removes it.
+Without `npm link`, run `node <path-to-your-clone>/bin/crap.mjs` wherever this page says `crap`. Then, in your own project:
 
 ```sh
-node bin/crap.mjs new crap "Use SQLite for the local cache"   # a decision, status proposed
-node bin/crap.mjs new sigh "Owner accepts the cache design"   # the human authority that accepts it
-node bin/crap.mjs check                                        # validate records, references and authority
-node bin/crap.mjs list piss                                    # open questions at a glance
-node bin/crap.mjs inspect CRAP-0001                            # one record, and what refers to it
+cd path/to/your/project
+crap init                                       # creates crap/ with config.json and the record folders
+crap new crap --by human "Use SQLite for the local cache"
+crap check                                      # validate records, references and authority
 ```
+
+New records are classified `project`, which is not publishable, so they are named `<id>.md`, without the title, until you pass `--classification public`. If your repository is public, set `"public": true` in `crap/config.json`: `crap check` then refuses records that may not be published, and `crap new` defaults to `public`. See [public stores](docs/spec/governance.md#public-stores).
+
+`crap new` makes a draft: a decision starts `proposed`, and nothing makes it accepted by itself. Acceptance needs a SIGH record that quotes the human's own words, which the decision names in `authority:` when its status becomes `accepted`. Create one with `crap new sigh "Owner accepts the cache design"`, write what was actually said, and `crap check` will tell you if the two do not agree. Never record an approval that did not happen.
+
+From any subfolder, `crap` finds your project's store by looking upwards, as far as the repository root (or the file-system root, outside a repository). Only `crap init` creates one. More: `crap list piss` shows open questions at a glance, and `crap inspect <id>` shows one record and what refers to it. See the [command reference](docs/cli.md).
 
 Records live in a project's `crap/` folder as Markdown with a small front-matter block. They are meant to be read by people first, then by tools and agents. See the [specification](docs/spec/README.md), the [methodology](docs/methodology.md) and the [example project](examples/hypothetical-project/crap/README.md).
 
