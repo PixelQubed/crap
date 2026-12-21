@@ -27,14 +27,15 @@ const EXACT = [
   'Cost $& more', 'Use $` prefix', "Use $' suffix", 'Cost $$5', 'Group $1 kept',
   '{{id}}', '{{title}}', '{{date}}', 'Budget $& {{date}}',
   '[UI] Cache choice', '"Fast" vs "Safe"', '"Quoted start', "'Single' quotes", '#tag', 'a: b', 'x, y',
-  ' Leading and trailing spaces ', '- a dash', 'Ends with a colon:', 'A back\\slash and "quote"', 'It\'s "both"',
+  '- a dash', '--force x', 'Ends with a colon:', 'A back\\slash and "quote"', 'It\'s "both"',
 ];
 
 test('titles that replacement patterns, placeholders or quoting would change are stored exactly and pass check', () => {
   const store = makeStore();
   try {
     for (const title of EXACT) {
-      const { r, data } = create(store, ['piss', title]);
+      // After "--", a title is never read as an option, even when it starts with "-".
+      const { r, data } = create(store, ['piss', '--', title]);
       assert.equal(r.status, 0, `${JSON.stringify(title)}: ${r.stderr}`);
       assert.equal(data.title, title);
     }
@@ -47,7 +48,8 @@ test('titles that replacement patterns, placeholders or quoting would change are
 test('a title with no ASCII letters or digits gives <id>.md and is stored exactly', () => {
   const store = makeStore();
   try {
-    for (const title of ['缓存的选择', 'キャッシュ', '🚀🚀🚀', '😀'.repeat(120)]) {
+    // U+200D joins emoji sequences and U+FE0F selects emoji presentation; both are allowed.
+    for (const title of ['缓存的选择', 'キャッシュ', '🚀🚀🚀', '😀'.repeat(120), '👩\u200d💻 ❤\ufe0f']) {
       const { r, file, data } = create(store, ['crap', title]);
       assert.equal(r.status, 0, r.stderr);
       assert.equal(path.basename(file), `${data.id}.md`);
@@ -74,6 +76,17 @@ const REJECTED = {
   'two emoji': '🚀🚀',
   '121 code points': '😀'.repeat(121),
   'a relative link': 'See [the spec](../spec.md)',
+  'U+2029': 'Cache\u2029choice',
+  'a zero-width space': 'Cache\u200bchoice',
+  'a left-to-right mark': 'Cache\u200echoice',
+  'an Arabic letter mark': 'Cache\u061cchoice',
+  'a word joiner': 'Cache\u2060choice',
+  'a byte order mark inside': 'Cache\ufeffchoice',
+  'a soft hyphen': 'Cache\u00adchoice',
+  'a tag character': 'Cache\u{e0041}choice',
+  'a leading space': ' Cache choice',
+  'a trailing space': 'Cache choice ',
+  'a trailing no-break space': 'Cache choice\u00a0',
 };
 
 for (const [name, title] of Object.entries(REJECTED)) {
@@ -81,7 +94,7 @@ for (const [name, title] of Object.entries(REJECTED)) {
     const store = makeStore();
     try {
       const before = filesUnder(store.root);
-      const r = runCrap(['new', 'crap', title], { cwd: store.root });
+      const r = runCrap(['new', 'crap', '--', title], { cwd: store.root });
       assert.equal(r.status, 2, r.stdout);
       assert.match(r.stderr, /^crap: .+\n$/);
       assert.equal(r.stdout, '');
@@ -96,7 +109,7 @@ test('a carriage return cannot add a front-matter field', () => {
     const before = filesUnder(store.root);
     const r = runCrap(['new', 'crap', 'x\rdeclassified_by: SIGH-0001'], { cwd: store.root });
     assert.equal(r.status, 2);
-    assert.match(r.stderr, /control character \(\\u000d\)/);
+    assert.match(r.stderr, /control or invisible formatting character \(\\u000d\)/);
     assert.deepEqual(filesUnder(store.root), before);
   } finally { store.cleanup(); }
 });
@@ -122,10 +135,11 @@ function random(seed) {
   };
 }
 const PIECES = ['a', 'b', 'Z', '7', ' ', ' ', '$', '$&', "$'", '$`', '$$', '{{', '}}', '{{id}}', '{{title}}', '{{date}}', '[', ']', '{', '}',
-  '"', "'", ',', ', ', ':', ': ', '#', ' #', '-', '- ', '?', '|', '>', '*', '&', '!', '%', '@', '`', '\\', '\u00a0', '\t',
-  '日本', '缓存', 'é', 'שלום', '😀', '🚀'];
+  '"', "'", ',', ', ', ':', ': ', '#', ' #', '-', '- ', '?', '|', '>', '*', '&', '!', '%', '@', '`', '\\', '\u00a0', '(', ')', '](', '\u200d',
+  '日本', '缓存', 'é', 'שלום', '😀', '🚀', '❤\ufe0f'];
 // Characters a title may not contain, mixed in now and then.
-const UNSAFE = ['\u0000', '\r', '\n', '\u2028', '\u202e', '\u2066', '\u001b', '\u0085', '\u007f'];
+const UNSAFE = ['\u0000', '\t', '\r', '\n', '\u2028', '\u2029', '\u202a', '\u202b', '\u202c', '\u202d', '\u202e', '\u2066', '\u2068', '\u2069',
+  '\u001b', '\u0080', '\u0085', '\u009f', '\u007f', '\u200b', '\u200e', '\u200f', '\u061c', '\u2060', '\ufeff', '\u00ad', '\u{e0041}'];
 const pick = (next, list) => list[Math.floor(next() * list.length)];
 const text = (next, max) => {
   let s = '';
@@ -235,15 +249,19 @@ test('inspect prints list values so that they read back as the same items', () =
 });
 
 test('list, inspect and check show control and bidirectional characters as escapes', () => {
-  const title = 'Cache \u202echoice \u001b[2K';
+  const title = 'Cache \u202echoice \u001b[2K\u200b';
   const store = makeStore({ records: [{ id: 'EV-0101', title }, { id: 'EV-0102', title: 'X', classification: 'a\u202eb' }] });
   try {
     for (const args of [['list'], ['inspect', 'EV-0101'], ['check']]) {
       const r = runCrap(args, { cwd: store.root });
-      assert.doesNotMatch(r.stdout + r.stderr, /[\u001b\u202e]/, args[0]);
-      assert.match(r.stdout, args[0] === 'check' ? /a\\u202eb/ : /Cache \\u202echoice \\u001b\[2K/, args[0]);
+      assert.doesNotMatch(r.stdout + r.stderr, /[\u001b\u202e\u200b]/, args[0]);
+      assert.match(r.stdout, args[0] === 'check' ? /a\\u202eb/ : /Cache \\u202echoice \\u001b\[2K\\u200b/, args[0]);
     }
-    assert.match(runCrap(['check', '--json'], { cwd: store.root }).stdout, /a\u202eb/);
+    // JSON output escapes them too, and still parses to the stored text.
+    const json = runCrap(['check', '--json'], { cwd: store.root }).stdout;
+    assert.doesNotMatch(json, /[\u001b\u202e\u200b]/);
+    assert.match(json, /a\\u202eb/);
+    assert.ok(JSON.parse(json).problems.some((p) => p.message.includes('a\u202eb')));
   } finally { store.cleanup(); }
 });
 
@@ -287,4 +305,52 @@ test('a record path over 259 characters on Windows gives a warning and is still 
     assert.match(r.stderr, /^crap: warning: the new record's path is \d+ characters long/);
     assert.ok(fs.existsSync(path.resolve(store.root, r.stdout.trim())));
   } finally { store.cleanup(); }
+});
+
+/** Replace fs[name] while fn runs. The writer uses the same fs module object, so it sees the replacement. */
+function patched(name, replacement, fn) {
+  const original = fs[name];
+  fs[name] = replacement(original);
+  try { return fn(); } finally { fs[name] = original; }
+}
+const ID = 'CRAP-R0123456789abcdef01234567';
+const temporaries = (dir) => fs.readdirSync(dir).filter((n) => n.startsWith('.'));
+
+test('a temporary file that cannot be removed at once is removed on a retry, and the record is created', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'crap-write-'));
+  try {
+    let failures = 0;
+    const leftover = patched('rmSync', (rm) => (...a) => { if (failures++ === 0) throw Object.assign(new Error('busy'), { code: 'EBUSY' }); return rm(...a); },
+      () => writeNew(path.join(dir, `${ID}.md`), 'text\n', ID));
+    assert.equal(leftover, null);
+    assert.equal(fs.readFileSync(path.join(dir, `${ID}.md`), 'utf8'), 'text\n');
+    assert.deepEqual(temporaries(dir), []);
+  } finally { removeTmp(dir); }
+});
+
+test('a temporary file that cannot be removed is left behind without turning success into failure', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'crap-write-'));
+  try {
+    const leftover = patched('rmSync', () => () => { throw Object.assign(new Error('denied'), { code: 'EPERM' }); },
+      () => writeNew(path.join(dir, `${ID}.md`), 'text\n', ID));
+    assert.equal(fs.readFileSync(path.join(dir, `${ID}.md`), 'utf8'), 'text\n');
+    assert.deepEqual(temporaries(dir), [path.basename(leftover)]);
+    // A failed removal does not hide the original error either.
+    assert.throws(() => patched('rmSync', () => () => { throw new Error('denied'); }, () => writeNew(path.join(dir, `${ID}.md`), 'again\n', ID)), /already exists/);
+    assert.equal(fs.readFileSync(path.join(dir, `${ID}.md`), 'utf8'), 'text\n');
+  } finally { removeTmp(dir); }
+});
+
+test('without hard links, the record is renamed into place, never over an existing file', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'crap-write-'));
+  try {
+    const noLinks = () => () => { throw Object.assign(new Error('operation not supported'), { code: 'ENOTSUP' }); };
+    const file = path.join(dir, `${ID}.md`);
+    assert.equal(patched('linkSync', noLinks, () => writeNew(file, 'first\n', ID)), null);
+    assert.equal(fs.readFileSync(file, 'utf8'), 'first\n');
+    assert.deepEqual(temporaries(dir), []);
+    assert.throws(() => patched('linkSync', noLinks, () => writeNew(file, 'second\n', ID)), /already exists/);
+    assert.equal(fs.readFileSync(file, 'utf8'), 'first\n');
+    assert.deepEqual(temporaries(dir), []);
+  } finally { removeTmp(dir); }
 });

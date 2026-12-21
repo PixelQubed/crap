@@ -15,6 +15,8 @@ crap/
   evidence/       EV-<key>-<slug>.md
 ```
 
+A record's file may also be named by its identifier alone, such as `EV-<key>.md`.
+
 Folders without records MAY be omitted.
 
 ## Identifiers
@@ -24,7 +26,7 @@ An identifier consists of the type prefix, a hyphen and a key. Readers MUST acce
 - New keys use an uppercase `R` and 24 lowercase hexadecimal digits, for example `CRAP-R0123456789abcdef01234567`. Writers MUST generate 12 fresh random bytes per record using the operating system's random source. Independent branches can allocate IDs offline.
 - Existing numeric keys have at least four decimal digits, for example `CRAP-0001` or `EV-0042`. Keep them unchanged, including leading zeroes.
 
-Treat IDs as opaque, case-sensitive strings. They MUST be unique within a project and MUST NOT be reused, even after a record is superseded. A file name MUST start with its identifier followed by `-`. References use the complete ID without the slug. ID order does not imply chronology.
+Treat IDs as opaque, case-sensitive strings. They MUST be unique within a project and MUST NOT be reused, even after a record is superseded. A file name MUST be the identifier followed by `-`, a slug and `.md`, or the identifier followed by `.md`. Use the identifier alone when a slug would be empty, such as for a title without ASCII letters or digits, or would disclose a title that must not be published. References use the complete ID without the slug. ID order does not imply chronology.
 
 Duplicate IDs invalidate the store. A reader MUST NOT select a target for an ambiguous reference. See [parallel work and recovery](../cli.md#parallel-work-and-recovery).
 
@@ -74,7 +76,7 @@ Records are never deleted to change history. A superseded record keeps its origi
 `crap check` enforces these:
 
 1. **References resolve.** Every id in `refs`, `evidence`, `derived_from`, `supersedes`, `superseded_by`, `promoted_to`, `declassified_by` and `authority` names an existing record.
-2. **Location matches identity.** A record is in its type's folder, and its file name starts with its id.
+2. **Location matches identity.** A record is in its type's folder, and its file name is `<id>-<slug>.md` or `<id>.md`.
 3. **No fabricated approval.** An `accepted` or `rejected` decision MUST name, in `authority`, a SIGH record that has not been revoked and whose kind can decide: `decision`, `acceptance`, `rejection`, `review`, `override` or `delegation`. A `proposed` decision MAY cite an objective, constraint or delegation as context, but not an acceptance.
 4. **Lineage is explicit.** A `superseded` record names `superseded_by`. A `promoted` proposal names `promoted_to`, which is a decision.
 5. **No silent promotion of inference.** A record whose `origin` is `inferred`, `derived` or `unknown` MUST NOT be `verified` or `partially-verified` unless it cites `evidence`. Evidence of `unknown` origin MUST NOT be `verified`.

@@ -16,7 +16,7 @@ const CASES = [
   ['id.duplicate', [{ id: 'EV-0101', title: 'One' }, { id: 'EV-0101', title: 'Two' }], /duplicate id EV-0101/],
   ['id.folder', [{ id: 'CRAP-0101', type: 'decision', file: 'piss/CRAP-0101-x.md' }], /CRAP-0101 belongs in decisions\//],
   ['id.folder', [{ id: 'EV-0101', type: 'proposal', file: 'evidence/EV-0101-x.md' }], /type "proposal" does not match its folder/],
-  ['file.name', [{ id: 'EV-0101', file: 'evidence/EV-0199-x.md' }], /file name must start with "EV-0101-"/],
+  ['file.name', [{ id: 'EV-0101', file: 'evidence/EV-0199-x.md' }], /file name must be "EV-0101.md" or start with "EV-0101-"/],
   ['section.missing', [{ id: 'EV-0101', body: '# EV-0101\n' }], /missing section "## Claim"/],
   ['ref.missing', [{ id: 'EV-0101', refs: ['PISS-0404'] }], /refs: PISS-0404 does not exist/],
   ['ref.ambiguous', [{ id: 'SIGH-0101', title: 'One' }, { id: 'SIGH-0101', title: 'Two' }, { id: 'EV-0101', refs: ['SIGH-0101'] }], /refs: SIGH-0101 is ambiguous/],

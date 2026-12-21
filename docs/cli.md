@@ -33,9 +33,9 @@ The maintainer's preferred user-facing syntax is verb-first (`check crap`). Beca
 
 `list` and `inspect` print what they can read. They report unreadable files and warnings on stderr, and exit 1 when any file could not be read, or when there are warnings and `--strict` is given.
 
-`--status`, `--by` and `--classification` take the next argument as their value, which is never read as a project or a title. Unknown options are not yet rejected: a misspelt flag is ignored, and so is any option written as `--name=value`, including `--status=value`.
+Each command accepts only its own options: `check` takes `--links`, `new` takes `--by` and `--classification`, `list` takes `--status`, and every command takes `--json` and `--strict`. A value is given as `--status accepted` or `--status=accepted`. An unknown or misspelt option, a value for an option that takes none, and a missing value stop the command with a `usage` error and exit 2. Arguments after `--` are never read as options, so a title that starts with `-` is written `crap new crap -- "-x title"`.
 
-Human output from every command shows control characters and bidirectional controls in records as escapes such as `\u202e`, so a record cannot change what the terminal displays. JSON output escapes them as JSON does.
+Output from every command shows control characters, line and paragraph separators, and invisible format characters such as bidirectional controls, from records, as escapes such as `\u202e`, so a record cannot change what the terminal displays. JSON output escapes the same characters as `\uXXXX` inside strings, which parse to the original text.
 
 Human output shows each problem as `<file>[:<line>]  [warning: ]<message> [<code>]`, followed by a summary that counts errors and warnings separately. With `--json`, `check` prints:
 
@@ -57,7 +57,7 @@ Human output shows each problem as `<file>[:<line>]  [warning: ]<message> [<code
 | `schema.invalid` | error | A front-matter field breaks the record schema |
 | `id.duplicate` | error | More than one record has the same ID |
 | `id.folder` | error | The ID prefix or the `type` does not match the record's folder |
-| `file.name` | error | The file name does not start with the record's ID |
+| `file.name` | error | The file name is neither `<id>-<slug>.md` nor `<id>.md` |
 | `section.missing` | error | A required body section is missing |
 | `ref.missing` | error | A reference names a record that does not exist |
 | `ref.ambiguous` | error | A reference names an ID that more than one record has |
@@ -86,12 +86,12 @@ Reference fields are `refs`, `evidence`, `derived_from`, `supersedes`, `supersed
 
 `crap new` fills in the type's template from `templates/`, checks the result and only then writes it. When the input cannot make a valid record, it exits 2 with the reason and creates nothing.
 
-- **Title.** The title is stored exactly as given. It is 3 to 120 characters long, counted in Unicode code points, and is not empty or only white space. It cannot contain control characters (U+0000 to U+001F, including tab, line feed and carriage return, U+007F, and U+0080 to U+009F), the line and paragraph separators U+2028 and U+2029, or the bidirectional controls U+202A to U+202E and U+2066 to U+2069. It cannot contain a relative Markdown link, because the title is also the record's heading. Text such as `$&` or `{{date}}` is kept literally, and the title is quoted in the front matter when it would otherwise read back differently.
+- **Title.** The title is stored exactly as given. It is 3 to 120 characters long, counted in Unicode code points, and does not start or end with white space. It cannot contain control characters (U+0000 to U+001F, including tab, line feed and carriage return, U+007F, and U+0080 to U+009F), the line and paragraph separators U+2028 and U+2029, or format characters (Unicode general category Cf), such as the bidirectional controls and marks, zero-width spaces, the byte order mark, the soft hyphen and tag characters. The zero-width joiner U+200D is allowed, because emoji sequences use it. It cannot contain a relative Markdown link, because the title is also the record's heading. Text such as `$&` or `{{date}}` is kept literally, and the title is quoted in the front matter when it would otherwise read back differently.
 - **Check before writing.** The rendered record is read back and must give the same values. It must pass the rules of `crap check` that apply to one record on its own: the schema, its folder, its file name, its classification and its sections.
 - **Classification.** `--classification <name>` sets it, and must be in the store's configured list. Without it, the template's `project` is used if the store lists it. Otherwise `new` stops and asks for `--classification`; it never chooses another class.
 - **Defaults.** A new decision has `proposed_by: []`, and a new proposal or evidence record has `origin: unknown`, so a record does not claim an author or an observation that nobody stated. `--by human` or `--by agent` sets `proposed_by` on a decision. Other types refuse `--by`.
 - **File name.** `<id>-<slug>.md`, where the slug is the title in lower-case ASCII letters and digits, at most 60 characters. When the title has no ASCII letters or digits, such as a title in Chinese or Japanese, the file is `<id>.md`.
-- **Writing.** The record is written to a temporary file, `.<id>.tmp-<hex>`, in the type folder, then linked to its name. Readers never see a partly written record, and an existing file is never replaced. Where the file system has no hard links, the temporary file is renamed instead, after checking that the name is free; another writer could take the name between the check and the rename, which the random ID makes very unlikely. An interrupted `new` can leave the temporary file behind, which `check` reports as `store.temporary`.
+- **Writing.** The record is written to a temporary file, `.<id>.tmp-<hex>`, in the type folder, then linked to its name. Readers never see a partly written record, and an existing file is never replaced. Where the file system has no hard links, the temporary file is renamed instead, after checking that the name is free; another writer could take the name between the check and the rename, which the random ID makes very unlikely. An interrupted `new` can leave the temporary file behind, which `check` reports as `store.temporary`. If the temporary file cannot be removed after the record is in place, `new` still succeeds and warns on stderr.
 - **Long paths.** On Windows, `new` warns on stderr when the record's full path is longer than 259 characters, which some tools cannot open. It still creates the record and exits 0.
 
 ### Parallel work and recovery
