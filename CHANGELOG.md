@@ -14,6 +14,13 @@ First published on 20 December 2026 as [PixelQubed/crap](https://github.com/Pixe
 - An invalid `crap/config.json`, a link target that cannot be decoded and other unexpected failures no longer end in a stack trace. A `config.json` with a byte order mark is accepted.
 - A wrongly typed field no longer crashes `list`.
 - `check --links` reads each file once. It read each record about two and a half times.
+- `crap new` stores the title exactly. `$&`, `` $` ``, `$'` and `$$` were read as replacement patterns, `{{date}}` and `{{id}}` typed in a title were replaced, and titles starting with `[` or a quote read back differently. A carriage return in a title could add a front-matter field.
+- `crap new` checks the record before writing it and exits 2, creating nothing, when it would not pass `check`. It reported success for records that then failed.
+- `crap new` writes through a temporary file linked into place, so no reader sees a partly written record.
+- A title with no ASCII letters or digits gives `<id>.md` instead of `<id>-.md`.
+- `inspect` quotes values when needed, so its output reads back as the stored values. A list item containing a comma was shown as two items.
+- Human output from `check`, `list` and `inspect` shows control and bidirectional characters in records as escapes such as `\u202e`, instead of printing them.
+- Title length is counted in code points, as JSON Schema counts it, so an emoji is one character.
 
 ### Changed
 
@@ -23,10 +30,16 @@ First published on 20 December 2026 as [PixelQubed/crap](https://github.com/Pixe
 - A Markdown file under `crap/` that is not read as a record, other than `crap/README.md`, is reported as a `store.unrecognised` warning. Such files were silently ignored. `.git` and `node_modules` folders are not searched.
 - A Markdown file that cannot be read, such as a broken symbolic link, is a `file.unreadable` error. `check` reports it once and still reports every other problem.
 - `list` and `inspect` print what they can read, report unreadable files on stderr and exit 1. They exited 0. Without a `crap/` folder they stop with exit 2, as `check` does, instead of printing nothing.
+- `crap new` refuses titles that are empty, outside 3 to 120 characters, or contain control characters, line or paragraph separators, bidirectional controls or a relative Markdown link ([docs/cli.md](docs/cli.md#creating-records)).
+- New decisions have `proposed_by: []`, and new proposals and evidence have `origin: unknown`, instead of claiming an agent proposed them or an origin nobody stated.
+- `crap new` uses the `project` classification only when the store lists it, and otherwise asks for `--classification`.
 - Any failure that stops a command exits 2 with one line on stderr, `crap: <message>`. With `--json`, it prints `{ "error": { "code", "file", "message" } }`. Some of these failures exited 1 with a stack trace.
 
 ### Added
 
+- `crap new --by human|agent` sets `proposed_by` on a decision, and `crap new --classification <name>` chooses a configured classification.
+- `crap new` warns on Windows when a record's path is longer than 259 characters.
+- The `store.temporary` warning reports a temporary file left by an interrupted `crap new`.
 - Specification 0.1 (draft): records, CRAP decisions, PISS proposals, SNITCH challenges, SIGH authority, evidence, information governance and progressive disclosure.
 - Record schema `schemas/record.schema.json`.
 - `crap` command: `check` (front matter, cross-record rules and links), `new`, `list` and `inspect`. No dependencies.

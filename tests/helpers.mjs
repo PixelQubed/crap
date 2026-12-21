@@ -25,7 +25,7 @@ export function removeTmp(dir) {
   fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
 }
 
-// Required front matter (beyond the common fields) for each record type, as in templates/.
+// Required front matter (beyond the common fields) for each record type: valid values that any record of the type may have.
 const TYPE_DEFAULTS = {
   decision: { status: 'proposed', proposed_by: ['agent'], authority: 'none' },
   proposal: { status: 'open', origin: 'inferred', verification: 'unverified' },

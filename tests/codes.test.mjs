@@ -1,6 +1,8 @@
 // Each rule reports its own code. Every error code that checking records can produce has a triggering case here.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { checkRecords, CODES } from '../lib/records.mjs';
 import { makeStore } from './helpers.mjs';
 
@@ -54,4 +56,14 @@ test('every error code that checking records can produce has a case above', () =
   const elsewhere = new Set(['link.missing', 'link.anchor', 'link.malformed', 'file.unreadable']);
   const expected = Object.entries(CODES).filter(([c, s]) => s === 'error' && !elsewhere.has(c)).map(([c]) => c).sort();
   assert.deepEqual([...new Set(CASES.map(([c]) => c))].sort(), expected);
+});
+
+test('store.temporary: a temporary file left in a type folder by "crap new" is a warning', () => {
+  const store = makeStore({ records: [{ id: 'EV-0101' }] });
+  try {
+    fs.writeFileSync(path.join(store.crapDir, 'evidence', '.EV-R0123456789abcdef01234567.tmp-00ff'), '');
+    const problems = checkRecords(store.crapDir).problems;
+    assert.deepEqual(problems.map((p) => [p.code, p.severity, path.basename(p.file)]), [['store.temporary', 'warning', '.EV-R0123456789abcdef01234567.tmp-00ff']]);
+    assert.equal(CODES['store.temporary'], 'warning');
+  } finally { store.cleanup(); }
 });
