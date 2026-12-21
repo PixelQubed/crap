@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { TYPES } from '../lib/records.mjs';
+import { TYPES, DEFAULT_CONFIG } from '../lib/records.mjs';
 
 const cliPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../bin/crap.mjs');
 
@@ -81,9 +81,19 @@ export function writeRecord(crapDir, spec) {
 }
 
 /**
+ * Make an empty temporary folder that is the top of a Git working tree, with an empty .git folder.
+ * A command without a project argument stops its search for a store there, so it cannot see a store outside the test.
+ */
+export function tmpProject(prefix = 'crap-tmp-') {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  fs.mkdirSync(path.join(root, '.git'));
+  return root;
+}
+
+/**
  * Create a temporary project containing a crap/ store.
  *
- *   spec.config     object written to crap/config.json (default: no config file)
+ *   spec.config     object written to crap/config.json (default: the default configuration; null: no config file)
  *   spec.records    record descriptions, see renderRecord(); a missing id becomes the next free <PREFIX>-000n
  *   spec.files      raw files, { 'crap/piss/lane-1/x.md': 'text' }, relative to the project root
  *   options.prefix  start of the temporary folder's name
@@ -92,10 +102,11 @@ export function writeRecord(crapDir, spec) {
  * A default record of any type passes `crap check`.
  */
 export function makeStore(spec = {}, options = {}) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), options.prefix ?? 'crap-fixture-'));
+  const root = tmpProject(options.prefix ?? 'crap-fixture-');
   const crapDir = path.join(root, 'crap');
   for (const t of Object.values(TYPES)) fs.mkdirSync(path.join(crapDir, t.dir), { recursive: true });
-  if (spec.config !== undefined) fs.writeFileSync(path.join(crapDir, 'config.json'), `${JSON.stringify(spec.config, null, 2)}\n`);
+  // config.json is what makes the folder a store for a search. `config: null` leaves it out, for tests of stores made by hand.
+  if (spec.config !== null) fs.writeFileSync(path.join(crapDir, 'config.json'), `${JSON.stringify(spec.config ?? DEFAULT_CONFIG, null, 2)}\n`);
 
   const records = spec.records ?? [];
   const used = new Set(records.map((r) => r.id).filter(Boolean));

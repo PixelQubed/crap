@@ -5,9 +5,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { DEFAULT_CONFIG, packageRoot } from '../lib/records.mjs';
-import { runCrap, removeTmp } from './helpers.mjs';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { runCrap, removeTmp, tmpProject } from './helpers.mjs';
 
-const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'crap-init-'));
+const tmp = () => tmpProject('crap-init-');
 const names = (dir) => fs.readdirSync(dir).sort();
 
 test('init creates config.json, README.md and the five type folders, and prints the path', () => {
@@ -98,6 +100,81 @@ test('init inside an existing store is refused without --nested, and allowed wit
   } finally { removeTmp(root); }
 });
 
+test('init ./crap, and init inside an empty crap/ folder, make that folder the store, not crap/crap', () => {
+  const root = tmp(), other = tmp();
+  try {
+    const r = runCrap(['init', './crap'], { cwd: root });
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stdout, 'crap\n');
+    assert.ok(fs.existsSync(path.join(root, 'crap', 'config.json')));
+    assert.equal(fs.existsSync(path.join(root, 'crap', 'crap')), false);
+    assert.equal(runCrap(['check', '--strict'], { cwd: root }).status, 0);
+
+    const empty = path.join(other, 'crap');
+    fs.mkdirSync(empty);
+    const inside = runCrap(['init'], { cwd: empty });
+    assert.equal(inside.status, 0, inside.stderr);
+    assert.equal(inside.stdout, '.\n');
+    assert.ok(fs.existsSync(path.join(empty, 'config.json')));
+    assert.equal(fs.existsSync(path.join(empty, 'crap')), false);
+    // Once it is a store, running it again, here or by name, is refused.
+    assert.equal(runCrap(['init'], { cwd: empty }).status, 2);
+    assert.equal(runCrap(['init', './crap'], { cwd: other }).status, 2);
+    assert.equal(fs.existsSync(path.join(other, 'crap', 'crap')), false);
+  } finally { removeTmp(root); removeTmp(other); }
+});
+
+test('init is refused inside a store folder, even with --nested', () => {
+  const root = tmp();
+  try {
+    assert.equal(runCrap(['init'], { cwd: root }).status, 0);
+    const decisions = path.join(root, 'crap', 'decisions');
+    for (const args of [['init'], ['init', '--nested'], ['init', '--nested', 'crap/decisions']]) {
+      const r = runCrap(args, { cwd: args.length === 3 ? root : decisions });
+      assert.equal(r.status, 2, args.join(' '));
+      assert.match(r.stderr, /^crap: .*is inside the store at .*; a store cannot be created inside a store\n$/);
+    }
+    assert.equal(fs.existsSync(path.join(decisions, 'crap')), false);
+    assert.deepEqual(names(decisions), []);
+  } finally { removeTmp(root); }
+});
+
+test('a half-made store, one without config.json, is completed by running init again', () => {
+  const root = tmp();
+  try {
+    const crapDir = path.join(root, 'crap');
+    fs.mkdirSync(path.join(crapDir, 'decisions'), { recursive: true });
+    fs.writeFileSync(path.join(crapDir, 'decisions', 'notes.txt'), 'kept\n');
+    // It is not a store to a search yet, but it is one when named.
+    assert.equal(runCrap(['check'], { cwd: root }).status, 2);
+    const r = runCrap(['init'], { cwd: root });
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(names(crapDir), ['README.md', 'config.json', 'decisions', 'evidence', 'piss', 'sigh', 'snitch']);
+    assert.equal(fs.readFileSync(path.join(crapDir, 'decisions', 'notes.txt'), 'utf8'), 'kept\n');
+    assert.equal(runCrap(['check', '--strict'], { cwd: root }).status, 0);
+    // Without config.json written, nothing else is: it is the last file made.
+    const json = JSON.parse(runCrap(['init', '--json'], { cwd: tmp() }).stdout);
+    assert.equal(json.created[0], 'crap/config.json');
+  } finally { removeTmp(root); }
+});
+
+test('concurrent inits give one store, and every other run a clean store.exists, never an internal error', async () => {
+  const root = tmp();
+  try {
+    const cli = path.join(packageRoot, 'bin/crap.mjs');
+    const runs = await Promise.all(Array.from({ length: 6 }, () => promisify(execFile)(process.execPath, [cli, 'init', '--json'], { cwd: root })
+      .then((r) => ({ status: 0, ...r }), (e) => ({ status: e.code, stdout: e.stdout, stderr: e.stderr }))));
+    assert.equal(runs.filter((r) => r.status === 0).length, 1, JSON.stringify(runs));
+    for (const r of runs.filter((x) => x.status !== 0)) {
+      assert.equal(r.status, 2);
+      const { error } = JSON.parse(r.stdout);
+      assert.equal(error.code, 'store.exists');
+      assert.doesNotMatch(error.message, /EEXIST|[A-Za-z]:[\\/]/);
+    }
+    assert.equal(runCrap(['check', '--strict'], { cwd: root }).status, 0);
+  } finally { removeTmp(root); }
+});
+
 test('init does not look above the repository root, and never overwrites a file', () => {
   const root = tmp(), other = tmp();
   try {
@@ -129,7 +206,7 @@ test('init rejects options it does not take', () => {
       assert.equal(r.status, 2, args.join(' '));
       assert.match(r.stderr, /unknown option/);
     }
-    assert.deepEqual(names(root), []);
+    assert.deepEqual(names(root), ['.git']);
   } finally { removeTmp(root); }
 });
 

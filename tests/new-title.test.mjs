@@ -227,12 +227,13 @@ test('the classification comes from --classification or the configured list, nev
 });
 
 test('an unknown --classification is refused in a store with the default list', () => {
-  const store = makeStore();
+  // A store made by hand has no config.json, so it is named, not searched for.
+  const store = makeStore({ config: null });
   try {
-    const r = runCrap(['new', 'piss', 'A proposal', '--classification', 'secret'], { cwd: store.root });
+    const r = runCrap(['new', 'piss', 'A proposal', '--classification', 'secret', store.root], { cwd: store.root });
     assert.equal(r.status, 2);
     assert.match(r.stderr, /--classification "secret" is not in the default list/);
-    assert.equal(create(store, ['piss', 'A proposal', '--classification', 'public']).data.classification, 'public');
+    assert.equal(create(store, ['piss', 'A proposal', '--classification', 'public', store.root]).data.classification, 'public');
   } finally { store.cleanup(); }
 });
 

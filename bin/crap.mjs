@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 // crap: the CRAP record tool. Namespaced, so it never shadows another command.
 //   crap init    [project] [--nested] [--json]             create the store: crap/ with config.json and the type folders
-//   crap check   [project] [--links] [--json] [--strict]  validate records (and, with --links, every Markdown link)
+//   crap check   [project] [--links] [--all] [--json]     validate records (and, with --links, every Markdown link;
+//                [--strict]                               with --all, the stores below the project as well)
 //   crap new     <type> "<title>" [project]                create a record with a fresh, branch-independent id
 //                [--classification c] [--by human|agent]   (see "Creating records" in docs/cli.md)
 //   crap list    [type] [project] [--status s]             one line per record
 //   crap inspect <id> [project]                            one record's front matter, and what refers to it
 //   crap version                                           the tool's version (also --version)
-// Without a project, a command finds the store by walking up from the current folder, to the repository root.
+// Without a project, check, new, list and inspect find the store by walking up from the current folder, to the repository
+// root; init uses the current folder.
 // Exit 0 when clean or with warnings only, 1 when errors were found (or warnings, with --strict),
 // 2 when the command cannot run. Problem codes are listed in docs/cli.md.
 import fs from 'node:fs';
@@ -22,7 +24,8 @@ import { initStore } from '../lib/init.mjs';
 
 const ALIASES = new Map(Object.entries({ crap: 'decision', decision: 'decision', piss: 'proposal', proposal: 'proposal', snitch: 'challenge', challenge: 'challenge', sigh: 'authority', authority: 'authority', evidence: 'evidence', ev: 'evidence' }));
 const die = (msg, code = 'usage') => { throw new CrapError(code, msg); };
-const rel = (f) => path.relative(process.cwd(), f) || f;
+// A path relative to the current folder, which is "." itself, so that no message prints a machine path.
+const rel = (f) => path.relative(process.cwd(), f) || '.';
 const slash = (f) => f.split(path.sep).join('/');
 
 // The options each command accepts. Anything else, or a value option without a value, stops the command.
@@ -31,7 +34,7 @@ const COMMON = { json: { type: 'boolean' }, strict: { type: 'boolean' } };
 const OPTIONS = new Map(Object.entries({
   init: { json: COMMON.json, nested: { type: 'boolean' } },
   version: { json: COMMON.json },
-  check: { ...COMMON, links: { type: 'boolean' } },
+  check: { ...COMMON, links: { type: 'boolean' }, all: { type: 'boolean' } },
   new: { ...COMMON, by: { type: 'string' }, classification: { type: 'string' } },
   list: { ...COMMON, status: { type: 'string' } },
   inspect: COMMON,
@@ -88,21 +91,33 @@ function loadForReading(project) {
 
 function cmdCheck(project) {
   const crapDir = storeDir(project);
-  const store = loadStore(crapDir);
-  const { records, problems } = checkStore(store);
-  // Records' own links always; with --links, every Markdown file in the project. Files already read are not read again.
   const projectDir = path.dirname(crapDir);
-  const linkProblems = checkLinks(values.links ? projectDir : crapDir, { texts: store.texts });
-  // Other stores below the project are not read by this check, so each is said so.
-  const nested = nestedStores(projectDir, crapDir, store.config.nested).map((dir) =>
-    diagnostic('store.nested', dir, `another store, which this check does not read; check it with "crap check ${slash(rel(path.dirname(dir)))}"`));
+  // Other stores below the project are not read by this check unless --all is given, and each unread one is said so.
+  const others = nestedStores(projectDir, crapDir);
+  const dirs = values.all ? [crapDir, ...others] : [crapDir];
+  const stores = dirs.map((dir) => loadStore(dir));
+  const problems = [], texts = new Map();
+  let records = 0;
+  for (const store of stores) {
+    const checked = checkStore(store);
+    records += checked.records.length;
+    problems.push(...checked.problems);
+    for (const [file, text] of store.texts) texts.set(file, text);
+  }
+  const nested = values.all ? [] : others.map((dir) =>
+    diagnostic('store.nested', dir, `another store, which this check does not read; check it with "crap check ${slash(rel(path.dirname(dir)))}" or use --all`));
+  // Records' own links always; with --links, every Markdown file in the project. Files already read are not read again.
+  // Without --links, the links of each store's own records are still checked.
+  const linkProblems = values.links
+    ? checkLinks(projectDir, { texts })
+    : dirs.flatMap((dir) => checkLinks(dir, { texts }));
   const all = [...problems, ...nested, ...linkProblems];
   const errors = all.filter((p) => p.severity === 'error').length;
   const warnings = all.length - errors;
-  if (values.json) console.log(escapeJson(JSON.stringify({ records: records.length, problems: all.map((p) => ({ ...p, file: slash(rel(p.file)) })), errors, warnings }, null, 1)));
+  if (values.json) console.log(escapeJson(JSON.stringify({ records, problems: all.map((p) => ({ ...p, file: slash(rel(p.file)) })), errors, warnings }, null, 1)));
   else {
     for (const p of all) console.log(formatProblem(p));
-    console.log(all.length ? `crap check: ${plural(errors, 'error')}, ${plural(warnings, 'warning')} in ${records.length} records` : `crap check: ${records.length} records, no problems${values.links ? ', all links resolve' : ''}`);
+    console.log(all.length ? `crap check: ${plural(errors, 'error')}, ${plural(warnings, 'warning')} in ${records} records` : `crap check: ${records} records, no problems${values.links ? ', all links resolve' : ''}`);
   }
   process.exitCode = failed(all) ? 1 : 0;
 }

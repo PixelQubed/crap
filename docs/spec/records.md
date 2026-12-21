@@ -6,7 +6,7 @@ A project's records live in a `crap/` folder at its root:
 
 ```
 crap/
-  config.json     optional: classifications and publication settings
+  config.json     classifications and publication settings; marks the folder as a store
   README.md       optional: the project's disclosure entry point
   decisions/      CRAP-<key>-<slug>.md
   piss/           PISS-<key>-<slug>.md
@@ -17,7 +17,7 @@ crap/
 
 A record's file may also be named by its identifier alone, such as `EV-<key>.md`.
 
-Folders without records MAY be omitted. A store is a folder named `crap` that holds `config.json` or any of the type folders. Tools find it from a subfolder by looking upwards, to the repository root. See [finding the store](../cli.md#finding-the-store).
+Folders without records MAY be omitted. A store is a folder named `crap` that holds `config.json`. Tools find it from a subfolder by looking upwards, as far as the repository root. A tool that is given a folder by name SHOULD also accept a `crap` folder that holds only type folders. See [finding the store](../cli.md#finding-the-store).
 
 ## Identifiers
 

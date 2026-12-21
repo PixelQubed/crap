@@ -1,5 +1,4 @@
 {
   "classifications": ["public", "project", "research", "restricted", "confidential", "personal"],
-  "publishable": ["public"],
-  "nested": ["examples/hypothetical-project"]
+  "publishable": ["public"]
 }

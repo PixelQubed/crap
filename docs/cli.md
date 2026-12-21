@@ -6,7 +6,7 @@ The maintainer's preferred user-facing syntax is verb-first (`check crap`). Beca
 
 | Command | Status | Behaviour |
 |---|---|---|
-| `crap check [project] [--links] [--json] [--strict]` | implemented | Validate front matter, rules across records and links. Reports any other store below the project as a `store.nested` warning. Exit 0 when clean or with warnings only, 1 when errors are found (or warnings, with `--strict`), 2 when it cannot run. |
+| `crap check [project] [--links] [--all] [--json] [--strict]` | implemented | Validate front matter, rules across records and links. Reports any other store below the project as a `store.nested` warning, or with `--all` checks them too. Exit 0 when clean or with warnings only, 1 when errors are found (or warnings, with `--strict`), 2 when it cannot run. |
 | `crap new <crap\|piss\|snitch\|sigh\|evidence> "<title>" [project] [--classification <name>] [--by human\|agent]` | implemented | Create a record with a fresh random ID and print its path. Never overwrites a file, and never creates a store: it stops when there is none. See [creating records](#creating-records). |
 | `crap list [type] [project] [--status s]` | implemented | One line per record. Files that cannot be read and warnings are reported on stderr. Exits 1 when a file cannot be read, or on warnings with `--strict`, and 2 when there is no store. |
 | `crap inspect <id> [project]` | implemented | One record's front matter, and which records refer to it through reference fields. Files that cannot be read and warnings are reported on stderr. Exits 1 when a file cannot be read, or on warnings with `--strict`, and 2 when there is no store or no such record. |
@@ -26,17 +26,23 @@ The maintainer's preferred user-facing syntax is verb-first (`check crap`). Beca
 
 ### Finding the store
 
-A store is a folder named `crap` that holds `config.json` or any of the five type folders ([layout](spec/records.md#layout)). The specification lets empty type folders be omitted, so a store need not have all of them. Every command that reads or writes records finds it the same way:
+A store is a folder named `crap` that holds `config.json`, which `crap init` writes ([layout](spec/records.md#layout)). A search never takes any other folder for a store, so an ordinary folder that happens to be named `crap` and holds notes in `decisions/` is left alone. When a folder is named on the command line, a `crap/` folder that holds only type folders (the specification lets `config.json` and empty type folders be omitted) is accepted as well, so stores made without `init` keep working. `check`, `new`, `list` and `inspect` find the store the same way:
 
-- **With a `[project]` argument,** the argument itself if it is a store, otherwise `<project>/crap` if that is a store. It never looks above the argument. `crap new crap "Title" ./crap` and `crap new crap "Title" .` therefore write to the same store.
-- **Without one,** the nearest store found by walking up from the current folder. In each folder, the folder itself is used if it is a store, then its `crap/` folder. The walk stops at the first folder that contains `.git` (a folder or a file), after checking it, and at the file-system root. A store above the repository root is never used, and a command run in a subfolder, such as `docs/`, reads the project's own store.
+- **With a `[project]` argument,** the argument itself if it is a store, otherwise `<project>/crap` if that is a store. It never looks above the argument. `crap new crap "Title" ./crap` and `crap new crap "Title" .` therefore write to the same store. In `crap list crap`, `crap` is the decision type; `crap list ./crap` names the folder.
+- **Without one,** the nearest store found by walking up from the current folder. In each folder, the folder itself is used if it is a store, then its `crap/` folder. The walk stops at the first folder that contains `.git` (a folder or a file), after checking it, and at the file-system root when there is no repository. A store above the repository root is never used, and a command run in a subfolder, such as `docs/`, reads the project's own store.
 - **When there is none,** the command stops with `store.missing` and exit 2, and tells you to run `crap init`. **No command other than `init` creates a store.** `new` creates a missing type folder, such as `piss/` in a store that has only `decisions/`, but never `crap/` itself.
 
 `check --links` checks the links of every Markdown file in the store's parent folder, the project.
 
-`crap init [project]` creates `<project>/crap/` (the current folder when no project is given) with `config.json` (the default classifications, with `public` as the only publishable one), `README.md` (a short note on what the folder is) and the five type folders. It creates only what is missing and never overwrites a file. It refuses with `store.exists` and exit 2 when the folder is already covered by a store, whether that store is at `<project>/crap` or found by the walk above (a store in a parent folder, up to the repository root). `--nested` allows a separate store inside the folder of an existing one, for example one package of a monorepo; a store at `<project>/crap` is always refused. With `--json` it prints `{ "store": "crap", "created": ["crap/config.json", ...] }`.
+`crap init [project]` does not walk upwards to choose a folder. It creates the store in `<project>/crap/` (the current folder when no project is given), with `README.md` (a short note on what the folder is), the five type folders and, last, `config.json` with the default classifications and `public` as the only publishable one. When the folder named is itself called `crap` and has no `config.json`, such as `crap init ./crap` or `crap init` run inside an empty `crap/`, the store is that folder, not `crap/crap/`. `init` creates only what is missing and never overwrites a file. Because `config.json` is written last, a `crap/` folder that has none is not yet a store, and running `init` again completes it. It refuses with `store.exists` and exit 2:
 
-`check` reads one store. When other stores exist below the project folder, it reports each as a `store.nested` warning, so a monorepo's root check cannot be mistaken for a check of its packages. Check a package with `crap check packages/a`, or from inside it. `.git` and `node_modules` are not searched. A store that is deliberately kept apart, such as an example, is listed under `"nested"` in the root store's `config.json`, as a list of project folders relative to the root, written with `/`: `"nested": ["examples/hypothetical-project"]`.
+- when a store already exists at the folder or at `<project>/crap`;
+- when the folder is inside a store's own folder, such as `crap/decisions`, even with `--nested`;
+- when a store found by walking up from the folder, in a parent folder as far as the repository root, already covers it. `--nested` allows a separate store inside the project of another, for example one package of a monorepo.
+
+With `--json` it prints `{ "store": "crap", "created": ["crap/config.json", ...] }`.
+
+`check` reads one store. When other stores exist below the project folder, it reports each as a `store.nested` warning, so a monorepo's root check cannot be mistaken for a check of its packages. Only a folder named `crap` with a `config.json` counts, and the search does not enter `.git`, `node_modules` or any folder below the project that has its own `.git`, such as a submodule, another repository or a worktree. Check a package with `crap check packages/a`, or from inside it, or check every store at once with `check --all`. `--all` validates each nested store found, as `check` does the first, and reports every store's problems together, with paths relative to the current folder. It gives no `store.nested` warning for a store it checked, and counts the records of all of them. With `--links` the links of every Markdown file in the project are checked once.
 
 ### Problems and exit codes
 
@@ -48,7 +54,7 @@ A store is a folder named `crap` that holds `config.json` or any of the five typ
 
 `list` and `inspect` print what they can read. They report unreadable files and warnings on stderr, and exit 1 when any file could not be read, or when there are warnings and `--strict` is given.
 
-Each command accepts only its own options: `check` takes `--links`, `init` takes `--nested`, `new` takes `--by` and `--classification`, `list` takes `--status`, and every command takes `--json`. All but `init` and `version` take `--strict`. A value is given as `--status accepted` or `--status=accepted`. An unknown or misspelt option, a value for an option that takes none, and a missing value stop the command with a `usage` error and exit 2. Arguments after `--` are never read as options, so a title that starts with `-` is written `crap new crap -- "-x title"`.
+Each command accepts only its own options: `check` takes `--links` and `--all`, `init` takes `--nested`, `new` takes `--by` and `--classification`, `list` takes `--status`, and every command takes `--json`. All but `init` and `version` take `--strict`. A value is given as `--status accepted` or `--status=accepted`. An unknown or misspelt option, a value for an option that takes none, and a missing value stop the command with a `usage` error and exit 2. Arguments after `--` are never read as options, so a title that starts with `-` is written `crap new crap -- "-x title"`.
 
 Output from every command shows control characters, line and paragraph separators, and invisible format characters such as bidirectional controls, from records, as escapes such as `\u202e`, so a record cannot change what the terminal displays. JSON output escapes the same characters as `\uXXXX` inside strings, which parse to the original text.
 
@@ -101,13 +107,13 @@ Human output shows each problem as `<file>[:<line>]  [warning: ]<message> [<code
 | `classification.recipients` | error | Recipients are named on a publishable record |
 | `store.unrecognised` | warning | A Markdown file under `crap/` is not read as a record: it is outside the five type folders, in a subfolder, or not named `.md` in lower case. `crap/README.md` is exempt. |
 | `store.temporary` | warning | A type folder holds a temporary file, `.<id>.tmp-<hex>`, left by an interrupted `crap new`. Delete it once no command is running. |
-| `store.nested` | warning | Another store was found below the project folder. This check does not read it. The message names its path and the command that checks it. |
+| `store.nested` | warning | Another store was found below the project folder, and this check did not read it. The message names its path and the command that checks it. `check --all` reads it, and then gives no warning. |
 | `link.missing` | error | A relative link points at a file that does not exist |
 | `link.anchor` | error | A link's `#fragment` matches no heading |
 | `link.malformed` | error | A link target cannot be decoded |
 | `usage` | fatal | The command line is wrong, or names a record that does not exist or cannot be chosen |
 | `store.missing` | fatal | There is no store to read, found as described in [finding the store](#finding-the-store). Run `crap init` to create one. |
-| `store.exists` | fatal | `crap init` was run in a folder that a store already covers, or `crap/` is not a folder |
+| `store.exists` | fatal | `crap init` was run where a store already exists, inside a store's folder or in a folder that a store covers (without `--nested`), or `crap/` is not a folder |
 | `config.invalid` | fatal | `crap/config.json` is not valid JSON, or has values of the wrong type |
 | `internal` | fatal | An unexpected failure |
 

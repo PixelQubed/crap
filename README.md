@@ -49,7 +49,7 @@ crap check                                      # validate records, references a
 
 `crap new` makes a draft: a decision starts `proposed`, and nothing makes it accepted by itself. Acceptance needs a SIGH record that quotes the human's own words, which the decision names in `authority:` when its status becomes `accepted`. Create one with `crap new sigh "Owner accepts the cache design"`, write what was actually said, and `crap check` will tell you if the two do not agree. Never record an approval that did not happen.
 
-From any subfolder, `crap` finds your project's store by looking upwards, as far as the repository root. Only `crap init` creates one. More: `crap list piss` shows open questions at a glance, and `crap inspect <id>` shows one record and what refers to it. See the [command reference](docs/cli.md).
+From any subfolder, `crap` finds your project's store by looking upwards, as far as the repository root (or the file-system root, outside a repository). Only `crap init` creates one. More: `crap list piss` shows open questions at a glance, and `crap inspect <id>` shows one record and what refers to it. See the [command reference](docs/cli.md).
 
 Records live in a project's `crap/` folder as Markdown with a small front-matter block. They are meant to be read by people first, then by tools and agents. See the [specification](docs/spec/README.md), the [methodology](docs/methodology.md) and the [example project](examples/hypothetical-project/crap/README.md).
 
