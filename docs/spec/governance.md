@@ -32,7 +32,7 @@ A harness MAY map recipients to its own routing classes, so that records are onl
 
 ## Inheritance
 
-Content inherits the most restrictive classification of what it was derived from (`derived_from`). A summary of a confidential report is confidential unless a human decides otherwise, recorded as a SIGH record named in `declassified_by`.
+Content inherits the most restrictive classification of what it was derived from (`derived_from`). A summary of a confidential report is confidential unless a human decides otherwise, recorded as a SIGH record named in `declassified_by`. The SIGH record MUST NOT be revoked, MUST be of a kind that can decide (not an `objective` or a `constraint`), and MUST NOT be the declassified record itself. A superseded SIGH record draws a warning: cite the authority in force.
 
 A reference is not derivation. A public decision may cite restricted evidence by id. Exports then show the reference without its content.
 
@@ -56,4 +56,4 @@ When a genuine restriction prevents some work, record the blocker once, as a SNI
 
 ## Enforcement
 
-`crap check` enforces classification membership, inheritance, and the recipients rule. Export filtering and redaction are part of the planned tooling ([roadmap](../../ROADMAP.md)). Workspace permissions, such as which folders a tool or agent can read, are the stronger boundary where a harness supports them. CRAP classifications describe intent; permissions enforce it.
+`crap check` enforces classification membership, inheritance, the authority behind each declassification, and the recipients rule. Export filtering and redaction are part of the planned tooling ([roadmap](../../ROADMAP.md)). Workspace permissions, such as which folders a tool or agent can read, are the stronger boundary where a harness supports them. CRAP classifications describe intent; permissions enforce it.

@@ -48,10 +48,10 @@ The front matter uses a strict subset of YAML: `key: value`, `key: [a, b]`, or `
 | `classification` | yes | A classification from the project's configured list ([governance](governance.md)) |
 | `recipients` | no | Who may receive the record when its classification is restricted |
 | `refs` | no | Related records, by id. A reference does not copy content. |
-| `evidence` | no | Supporting evidence records, by id |
+| `evidence` | no | Supporting evidence records, by id. Only this field counts as support for a verified claim. |
 | `derived_from` | no | Records whose content this record restates or summarises. Classification is inherited from these. |
-| `supersedes`, `superseded_by` | no | Lineage |
-| `declassified_by` | no | The SIGH record that allowed a less restrictive classification than inheritance requires |
+| `supersedes`, `superseded_by` | no | Lineage: the records this one replaces, and the record that replaced it. Each side names the other. |
+| `declassified_by` | no | The SIGH record that allowed a less restrictive classification than inheritance requires. It is a human decision in force ([governance](governance.md#inheritance)). |
 
 Type-specific fields are defined in each component's document.
 
@@ -77,9 +77,11 @@ Records are never deleted to change history. A superseded record keeps its origi
 
 1. **References resolve.** Every id in `refs`, `evidence`, `derived_from`, `supersedes`, `superseded_by`, `promoted_to`, `declassified_by` and `authority` names an existing record.
 2. **Location matches identity.** A record is in its type's folder, and its file name is `<id>-<slug>.md` or `<id>.md`.
-3. **No fabricated approval.** An `accepted` or `rejected` decision MUST name, in `authority`, a SIGH record that has not been revoked and whose kind can decide: `decision`, `acceptance`, `rejection`, `review`, `override` or `delegation`. A `proposed` decision MAY cite an objective, constraint or delegation as context, but not an acceptance.
-4. **Lineage is explicit.** A `superseded` record names `superseded_by`. A `promoted` proposal names `promoted_to`, which is a decision.
-5. **No silent promotion of inference.** A record whose `origin` is `inferred`, `derived` or `unknown` MUST NOT be `verified` or `partially-verified` unless it cites `evidence`. Evidence of `unknown` origin MUST NOT be `verified`.
-6. **Classification inheritance.** A record MUST be at least as restricted as every record in its `derived_from`, unless `declassified_by` names a SIGH record.
+3. **No fabricated approval.** An `accepted` or `rejected` decision MUST name, in `authority`, a SIGH record that has not been revoked and whose kind can decide: `decision`, `acceptance`, `rejection`, `review`, `override` or `delegation`. An `accepted` decision MUST NOT name a `rejection`, and a `rejected` decision MUST NOT name an `acceptance`. A `proposed` decision MAY cite an objective, constraint or delegation as context, but not an acceptance. Only a decision has an `authority` field.
+4. **Lineage is explicit and acyclic.** A `superseded` record names `superseded_by`. Its successor is another record of the same type, and lists it in `supersedes`. A record listed in `supersedes` names its successor in `superseded_by`. No record supersedes itself, and `superseded_by` links MUST NOT form a loop. A decision's successor MUST be `accepted`, or itself `superseded` and checked in turn: a proposed draft cannot retire a decision. A `promoted` proposal names `promoted_to`, which is a decision.
+5. **No silent promotion of inference.** A record whose `origin` is `inferred`, `derived` or `unknown` MUST NOT be `verified` or `partially-verified` unless it is grounded: its `evidence` leads, through `evidence` alone and without returning to the record, to an evidence record that is `current`, neither `refuted` nor `disputed`, and of `observed`, `documented` or `human-specified` origin. Every evidence record passed through on the way is also `current`, and neither `refuted` nor `disputed`. `refs` and `derived_from` never count as support. A record MUST NOT list itself in `evidence`. Evidence of `unknown` origin MUST NOT be `verified`.
+6. **Classification inheritance.** A record MUST be at least as restricted as every record in its `derived_from`, unless `declassified_by` names a SIGH record. That SIGH record MUST NOT be revoked, MUST be of a kind that can decide (rule 3), and MUST NOT be the record itself.
 7. **Recipients imply restriction.** A record with `recipients` MUST NOT use a publishable classification.
 8. **Links resolve.** Relative Markdown links in records, and with `--links` in the whole project, point at existing files and headings.
+
+`crap check` also warns, and fails only with `--strict`, when a record's `declassified_by` names a SIGH record that has been superseded, and when a proposal is `verified` but cites no `evidence`. Each rule's problem code is listed in [the CLI design](../cli.md#problems-and-exit-codes).

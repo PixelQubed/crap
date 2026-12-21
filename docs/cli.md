@@ -65,8 +65,22 @@ Human output shows each problem as `<file>[:<line>]  [warning: ]<message> [<code
 | `authority.missing` | error | An accepted or rejected decision names no authority record |
 | `authority.revoked` | error | A decision's authority record was revoked |
 | `authority.kind` | error | The authority record's kind cannot decide, or cannot be cited by a proposed decision |
+| `authority.polarity` | error | An accepted decision names a `rejection`, or a rejected decision an `acceptance` |
+| `authority.placement` | error | A record that is not a decision has an `authority` field |
+| `declassification.self` | error | A record names itself in `declassified_by` |
+| `declassification.revoked` | error | The SIGH record named in `declassified_by` was revoked |
+| `declassification.kind` | error | The SIGH record named in `declassified_by` is an `objective` or `constraint`, which cannot decide |
+| `declassification.superseded` | warning | The SIGH record named in `declassified_by` was superseded. Cite the authority in force. |
 | `lineage.status` | error | A lifecycle link and the status disagree |
+| `lineage.self` | error | A record names itself in `supersedes` or `superseded_by` |
+| `lineage.cycle` | error | `superseded_by` links form a loop. The message lists the loop's IDs. |
+| `lineage.type` | error | A record is superseded by, or supersedes, a record of another type |
+| `lineage.mismatch` | error | A record's `superseded_by` names a successor whose `supersedes` does not list it, or the reverse |
+| `lineage.successor` | error | A decision is superseded by a decision that is neither `accepted` nor itself `superseded` |
 | `verification.evidence` | error | A claim is marked verified without the evidence its origin needs |
+| `evidence.self` | error | A record lists itself in `evidence` |
+| `verification.grounding` | error | A `verified` or `partially-verified` claim of `inferred`, `derived` or `unknown` origin has evidence that leads to no current, unrefuted, undisputed evidence of `observed`, `documented` or `human-specified` origin |
+| `verification.uncited` | warning | A proposal is marked `verified` but cites no `evidence` |
 | `classification.unknown` | error | The classification is not in the configured list |
 | `classification.inheritance` | error | Derived content is less restricted than its source |
 | `classification.recipients` | error | Recipients are named on a publishable record |

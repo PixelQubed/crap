@@ -23,6 +23,10 @@ First published on 20 December 2026 as [PixelQubed/crap](https://github.com/Pixe
 - A misspelt option, such as `--classificaton restricted`, or an option written as `--classification=restricted`, was ignored, so `new` could write the wrong classification or take the option's value for the project folder. A title starting with `--` was dropped. See the option parsing under Changed.
 - `crap new constructor` and `crap list toString` treated an object property as a record type. They now stop with a usage error and look for a project of that name, respectively.
 - Title length is counted in code points, as JSON Schema counts it, so an emoji is one character.
+- `declassified_by` naming a revoked SIGH record, an `objective` or `constraint`, or the record itself passed `check`. Each is now an error, and a superseded SIGH record is a warning ([CRAP-R24af6cc3481ae41639281539](crap/decisions/CRAP-R24af6cc3481ae41639281539-check-that-authority-evidence-and-lineage-references-mean-wh.md)).
+- An accepted decision could rest on a `rejection`, and a rejected decision on an `acceptance`.
+- A verified inference passed when its evidence was itself, a loop of other inferences, or only withdrawn or refuted records. It must now reach current, unrefuted, undisputed evidence of observed, documented or human-specified origin through `evidence:`. `refs:` never counts as support.
+- A record could supersede itself, records could supersede each other in a loop, a successor could be of another type or not name its predecessor, and a proposed draft could retire an accepted decision.
 
 ### Changed
 
@@ -37,6 +41,9 @@ First published on 20 December 2026 as [PixelQubed/crap](https://github.com/Pixe
 - A record file may be named `<id>.md` as well as `<id>-<slug>.md`, in the specification as in `check`. The `file.name` message says so.
 - New decisions have `proposed_by: []`, and new proposals and evidence have `origin: unknown`, instead of claiming an agent proposed them or an origin nobody stated.
 - `crap new` uses the `project` classification only when the store lists it, and otherwise asks for `--classification`.
+- `authority:` is allowed only on decisions. On any other record, even as `authority: none`, it is an `authority.placement` error.
+- A successor must list its predecessor in `supersedes:`, and a record listed in `supersedes:` must name the successor in `superseded_by:`. A decision's successor must be accepted, or itself superseded.
+- New problem codes: `authority.polarity`, `authority.placement`, `declassification.self`, `declassification.revoked`, `declassification.kind`, `lineage.self`, `lineage.cycle`, `lineage.type`, `lineage.mismatch`, `lineage.successor`, `evidence.self` and `verification.grounding` are errors; `declassification.superseded` and `verification.uncited`, for a proposal marked `verified` without evidence, are warnings.
 - Any failure that stops a command exits 2 with one line on stderr, `crap: <message>`. With `--json`, it prints `{ "error": { "code", "file", "message" } }`. Some of these failures exited 1 with a stack trace.
 
 ### Added

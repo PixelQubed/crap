@@ -27,11 +27,23 @@ const CASES = [
   ['authority.revoked', [accepted, acceptance({ status: 'revoked' })], /authority: SIGH-0101 was revoked/],
   ['authority.kind', [accepted, acceptance({ kind: 'objective' })], /SIGH-0101 is a objective; only/],
   ['authority.kind', [{ id: 'CRAP-0101', authority: 'SIGH-0101' }, acceptance()], /a proposed decision can cite only/],
+  ['authority.polarity', [accepted, acceptance({ kind: 'rejection' })], /SIGH-0101 is a rejection, which cannot make a decision accepted/],
+  ['authority.placement', [{ id: 'EV-0101', authority: 'SIGH-0101' }, acceptance()], /"authority:" applies only to decisions, not to evidence records/],
+  ['declassification.self', [{ id: 'SIGH-0101', kind: 'acceptance', declassified_by: 'SIGH-0101' }], /a record cannot declassify itself/],
+  ['declassification.revoked', [{ id: 'EV-0101', declassified_by: 'SIGH-0101' }, acceptance({ status: 'revoked' })], /declassified_by: SIGH-0101 was revoked/],
+  ['declassification.kind', [{ id: 'EV-0101', declassified_by: 'SIGH-0101' }, acceptance({ kind: 'constraint' })], /SIGH-0101 is a constraint; only .* can declassify/],
   ['lineage.status', [{ id: 'EV-0101', status: 'superseded' }], /a superseded record needs "superseded_by:"/],
+  ['lineage.self', [{ id: 'EV-0101', status: 'superseded', superseded_by: 'EV-0101', supersedes: ['EV-0101'] }], /a record cannot supersede itself/],
+  ['lineage.cycle', [{ id: 'EV-0101', status: 'superseded', superseded_by: 'EV-0102', supersedes: ['EV-0102'] }, { id: 'EV-0102', status: 'superseded', superseded_by: 'EV-0101', supersedes: ['EV-0101'] }], /forms a loop: EV-0101 -> EV-0102 -> EV-0101/],
+  ['lineage.type', [{ id: 'EV-0101', status: 'superseded', superseded_by: 'PISS-0101' }, { id: 'PISS-0101', supersedes: ['EV-0101'] }], /superseded_by: PISS-0101 is a proposal record/],
+  ['lineage.mismatch', [{ id: 'EV-0101', status: 'superseded', superseded_by: 'EV-0102' }, { id: 'EV-0102' }], /EV-0102 does not list EV-0101 in "supersedes:"/],
+  ['lineage.successor', [{ id: 'CRAP-0101', status: 'superseded', superseded_by: 'CRAP-0102' }, { id: 'CRAP-0102', supersedes: ['CRAP-0101'] }], /CRAP-0102 is proposed; only an accepted decision can supersede/],
   ['lineage.status', [{ id: 'EV-0101', superseded_by: 'EV-0102' }, { id: 'EV-0102' }], /"superseded_by:" needs status superseded/],
   ['lineage.status', [{ id: 'PISS-0101', status: 'promoted' }], /a promoted proposal needs "promoted_to:"/],
   ['verification.evidence', [{ id: 'PISS-0101', verification: 'verified' }], /origin "inferred" cannot be verified without "evidence:"/],
   ['verification.evidence', [{ id: 'EV-0101', origin: 'unknown', verification: 'verified' }], /evidence of unknown origin cannot be verified/],
+  ['evidence.self', [{ id: 'EV-0101', evidence: ['EV-0101'] }], /EV-0101 is this record; a record cannot be its own evidence/],
+  ['verification.grounding', [{ id: 'PISS-0101', verification: 'verified', evidence: ['EV-0101'] }, { id: 'EV-0101', status: 'withdrawn' }], /its evidence leads to no current.*\(EV-0101 is withdrawn\)/],
   ['classification.unknown', [{ id: 'EV-0101', classification: 'secret' }], /classification "secret" is not in/],
   ['classification.inheritance', [{ id: 'CRAP-0101', derived_from: ['EV-0101'] }, { id: 'EV-0101', classification: 'restricted' }], /raise it or cite "declassified_by:"/],
   ['classification.recipients', [{ id: 'EV-0101', recipients: ['maintainers'] }], /"recipients:" restricts who may receive it/],
@@ -52,7 +64,7 @@ for (const [code, records, message] of CASES) {
 }
 
 test('every error code that checking records can produce has a case above', () => {
-  // Codes produced elsewhere: links (checkLinks), unreadable files (tests/cli-consistency.test.mjs) and warnings (tests/store.test.mjs).
+  // Codes produced elsewhere: links (checkLinks), unreadable files (tests/cli-consistency.test.mjs) and warnings (tests/store.test.mjs, tests/declassification.test.mjs, tests/evidence.test.mjs).
   const elsewhere = new Set(['link.missing', 'link.anchor', 'link.malformed', 'file.unreadable']);
   const expected = Object.entries(CODES).filter(([c, s]) => s === 'error' && !elsewhere.has(c)).map(([c]) => c).sort();
   assert.deepEqual([...new Set(CASES.map(([c]) => c))].sort(), expected);
