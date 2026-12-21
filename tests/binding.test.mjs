@@ -85,3 +85,39 @@ test('an empty section normalises to no text, and the digest is of UTF-8 bytes',
   assert.notEqual(digestOf('caf\u00e9\n'), digestOf('cafe\u0301\n'));
   assert.equal(digestOf('caf\u00e9\n'), 'sha256:7b49b9e063bd91a4f9252b413261f5557b9c570aa61516989499f64a62dbcdd6');
 });
+
+test('a heading that reads as "Decision" besides the literal one is a second Decision section', () => {
+  const spoofs = {
+    'lower case': '## decision',
+    'upper case': '## DECISION',
+    'a colon': '## Decision:',
+    'a no-break space': '## Decision\u00a0',
+    'a zero-width space': '## Decision\u200b',
+    'a zero-width space inside': '## Deci\u200bsion',
+    'full-width letters': '## \uff24ecision',
+    'a setext underline of "-"': 'Decision\n--------',
+    'a setext underline of "="': 'decision.\n===',
+    'U+2028 before the heading': '## Notes\u2028## Decision',
+    'U+2029 before the heading': 'Notes.\u2029## Decision',
+  };
+  for (const [name, heading] of Object.entries(spoofs)) {
+    for (const body of [BODY.replace('## Evidence', `${heading}\n\nKeep them for 365 days.\n\n## Evidence`), `${BODY}\n${heading}\n\nKeep them for 365 days.\n`]) {
+      assert.match(decisionDigest(body).problem ?? '', /has 2 "## Decision" sections, or headings that read as one/, name);
+    }
+  }
+  // Headings that only contain the word, prose, and look-alikes in code are not Decision sections.
+  for (const other of ['## Decisions', '## Decision record', 'The decision\nfollows.', '```\nDecision\n---\n```', '    ## Decision']) {
+    assert.equal(decisionDigest(`${BODY}\n${other}\n`).digest !== undefined, true, other);
+  }
+});
+
+test('U+2028 and U+2029 are line breaks in the Decision section', () => {
+  assert.equal(decisionDigest(BODY.replace('them.  \n', 'them.\u2028')).digest, DIGEST);
+  assert.equal(decisionDigest(BODY.replace('them.  \n', 'them.\u2029')).digest, DIGEST);
+});
+
+test('an empty Decision section has no digest', () => {
+  for (const empty of ['', '\n\n', '   \n\t\n']) {
+    assert.deepEqual(decisionDigest(`## Decision\n${empty}## Consequences\n\nText.\n`), { problem: 'has an empty "## Decision" section, so nothing was decided' });
+  }
+});

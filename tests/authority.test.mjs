@@ -235,3 +235,43 @@ test('"revoked_by:" and "revocation:" need status revoked, and "revoked_by:" nam
   assert.deepEqual(checked([{ id: 'SIGH-0101', revocation: 'void' }]), [['lineage.status', 'SIGH-0101', 'error']]);
   assert.deepEqual(checked([{ id: 'SIGH-0101', status: 'revoked', revoked_by: 'EV-0101' }, { id: 'EV-0101' }]).map(([code]) => code), ['schema.invalid', 'ref.type']);
 });
+
+// An authority that ended keeps binding the text it decided, covers only what came before its end, and is replaced only
+// by a SIGH record that decides the decision again after the end.
+
+test('an acceptance that was superseded or revoked later still binds the text it accepted', () => {
+  const later = { id: 'SIGH-0102', kind: 'decision', date: '2026-12-22' };
+  const changed = (t) => t.replace('7 days', '365 days');
+  const superseded = [decision, { ...acceptance, status: 'superseded', superseded_by: 'SIGH-0102' }, { ...later, supersedes: ['SIGH-0101'] }];
+  const revoked = [decision, { ...acceptance, status: 'revoked', revoked_by: 'SIGH-0102' }, later];
+  for (const [name, records] of [['superseded', superseded], ['revoked', revoked]]) {
+    assert.deepEqual(checked(records), [['authority.ended', 'CRAP-0101', 'warning']], `${name}, text unchanged`);
+    assert.deepEqual(checked(records, { id: 'CRAP-0101', edit: changed }), [['binding.digest', 'CRAP-0101', 'error'], ['authority.ended', 'CRAP-0101', 'warning']], `${name}, text changed`);
+  }
+});
+
+test('a decision dated on or after its authority ended fails, whatever the kind', () => {
+  const owner = { id: 'SIGH-0101', kind: 'decision', decides: ['CRAP-0101'] };
+  const withdrawal = { id: 'SIGH-0102', kind: 'decision', date: '2026-12-22' };
+  const revoked = [{ ...owner, status: 'revoked', revoked_by: 'SIGH-0102' }, withdrawal];
+  const superseded = [{ ...owner, status: 'superseded', superseded_by: 'SIGH-0102' }, { ...withdrawal, supersedes: ['SIGH-0101'] }];
+  for (const [date, revokedCode, supersededCode, severity] of [['2026-12-25', 'authority.revoked', 'authority.superseded', 'error'], ['2026-12-22', 'authority.revoked', 'authority.superseded', 'error'], ['2026-12-21', 'authority.ended', 'authority.ended', 'warning']]) {
+    assert.deepEqual(checked([{ ...decision, date }, ...revoked]), [[revokedCode, 'CRAP-0101', severity]], `revoked on 22 December, decision of ${date}`);
+    assert.deepEqual(checked([{ ...decision, date }, ...superseded]), [[supersededCode, 'CRAP-0101', severity]], `superseded on 22 December, decision of ${date}`);
+  }
+});
+
+test('only a SIGH record dated on or after the end, of a kind that decides, with a matching digest, decides again', () => {
+  const voided = [decision, { ...acceptance, status: 'revoked', revoked_by: 'SIGH-0102', revocation: 'void' }, { id: 'SIGH-0102', kind: 'decision', date: '2026-12-22' }];
+  const again = { id: 'SIGH-0103', kind: 'acceptance', date: '2026-12-22', decides: [decidesEntry('CRAP-0101', RETENTION)] };
+  assert.deepEqual(checked([...voided, again]), [], 'an acceptance on the day of the revocation');
+  assert.deepEqual(checked([...voided, { ...again, kind: 'decision', decides: ['CRAP-0101'] }]), [], 'a decision naming it');
+  assert.deepEqual(checked([...voided, { ...again, kind: 'override', decides: ['CRAP-0101'] }]), [], 'an override naming it');
+  assert.deepEqual(checked([...voided, { ...again, date: '2026-12-21' }]), [['authority.revoked', 'CRAP-0101', 'error']], 'dated before the revocation');
+  assert.deepEqual(checked([...voided, { ...again, kind: 'delegation', decides: ['CRAP-0101'] }]), [['authority.revoked', 'CRAP-0101', 'error']], 'a delegation');
+  assert.deepEqual(checked([...voided, { ...again, decides: [decidesEntry('CRAP-0101', 'Other text.')] }]),
+    [['authority.revoked', 'CRAP-0101', 'error'], ['binding.digest', 'CRAP-0101', 'error']], 'a digest of other text');
+  // A void authority of the wrong kind or polarity is still reported when another record decides again.
+  assert.deepEqual(checked([...voided.map((r) => (r.id === 'SIGH-0101' ? { ...r, kind: 'rejection' } : r)), again]), [['authority.polarity', 'CRAP-0101', 'error']], 'a rejection');
+  assert.deepEqual(checked([...voided.map((r) => (r.id === 'SIGH-0101' ? { ...r, kind: 'objective', decides: undefined } : r)), again]), [['authority.kind', 'CRAP-0101', 'error']], 'an objective');
+});

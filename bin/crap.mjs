@@ -18,9 +18,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
-import { findStore, nestedStores, packageRoot, loadConfig, loadStore, checkStore, edges, decisionDigest, diagnostic, CrapError } from '../lib/records.mjs';
+import { findStore, nestedStores, packageRoot, loadConfig, loadStore, checkStore, edges, diagnostic, CrapError } from '../lib/records.mjs';
+import { acceptEntry, formatAccept } from '../lib/accept.mjs';
 import { checkLinks } from '../lib/links.mjs';
 import { formatFrontMatter } from '../lib/frontmatter.mjs';
 import { escapeUnsafe, escapeJson } from '../lib/text.mjs';
@@ -192,44 +191,12 @@ function cmdInspect(id, project) {
   if (inbound.length) console.log(escapeUnsafe(`referenced by: ${inbound.map((r) => r.data.id).join(', ')}`));
 }
 
-/**
- * Make sure this process cannot write a file, for "crap accept". Under Node's permission model with read access only, it
- * can run: returns true. Otherwise the command is run again in a child process under that model, whose exit code this
- * process takes, and returns false. NODE_OPTIONS is not passed on, so it cannot grant the child write access.
- */
-function readOnly() {
-  if (process.permission) {
-    if (process.permission.has('fs.write')) die('crap accept must run without write access to files; remove --allow-fs-write', 'runtime.unsupported');
-    return true;
-  }
-  const flag = ['--permission', '--experimental-permission'].find((f) => process.allowedNodeEnvironmentFlags.has(f));
-  if (!flag) die(`crap accept needs the permission model of Node.js ${process.version.startsWith('v22.') ? '22.13' : '22'} or later, so that it cannot write files`, 'runtime.unsupported');
-  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => k !== 'NODE_OPTIONS'));
-  const r = spawnSync(process.execPath, [flag, '--allow-fs-read=*', '--no-warnings', fileURLToPath(import.meta.url), ...argv], { stdio: 'inherit', env });
-  if (r.error) throw r.error;
-  process.exitCode = r.status ?? 2;
-  return false;
-}
-
-const ACCEPT_NOTE = 'This line goes in the front matter of the SIGH acceptance, rejection or review that quotes the human\'s own words. crap accept writes nothing and accepts nothing. A decision, override or delegation names the decision by its ID alone.';
-
 function cmdAccept(id, project) {
   if (!id) die('usage: crap accept <decision> [project] [--json]');
-  if (!readOnly()) return;
-  const { records, byId, ambiguous } = loadForReading(project);
-  if (ambiguous.has(id)) die(`ambiguous id ${id}: ${records.filter((r) => r.data.id === id).map((r) => rel(r.file)).join(', ')}`);
-  const rec = byId.get(id);
-  if (!rec) die(`no record ${id}`);
-  if (rec.data.type !== 'decision') die(`${id} is not a decision; only a decision is accepted or rejected`);
-  const { digest, problem } = decisionDigest(rec.body);
-  if (problem) die(`${id} ${problem}; nothing can be bound to it`);
-  const entry = `${id}@${digest}`;
-  const line = `decides: [${entry}]`;
-  if (values.json) console.log(escapeJson(JSON.stringify({ id, digest, decides: entry, line, note: ACCEPT_NOTE }, null, 1)));
-  else {
-    console.log(escapeUnsafe(line));
-    console.error(ACCEPT_NOTE);
-  }
+  // Reads only: loadStore and lib/accept.mjs call no function that writes.
+  const { stdout, stderr } = formatAccept(acceptEntry(loadForReading(project), id, rel), { json: values.json });
+  if (stdout) console.log(stdout);
+  if (stderr) console.error(stderr);
 }
 
 const help = () => {

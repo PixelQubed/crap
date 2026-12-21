@@ -34,7 +34,7 @@ const CASES = [
   ['authority.kind', [{ id: 'CRAP-0101', authority: 'SIGH-0101' }, acceptance()], /a proposed decision can cite only/],
   ['authority.polarity', [accepted, acceptance({ kind: 'rejection' })], /SIGH-0101 is a rejection, which cannot make a decision accepted/],
   ['authority.placement', [{ id: 'EV-0101', authority: 'SIGH-0101' }, acceptance()], /"authority:" applies only to decisions, not to evidence records/],
-  ['authority.superseded', [accepted, acceptance({ status: 'superseded', superseded_by: 'SIGH-0102', decides: [decidesEntry('CRAP-0101')] }), { id: 'SIGH-0102', kind: 'decision', supersedes: ['SIGH-0101'] }], /SIGH-0101 was superseded by SIGH-0102 on 2026-12-20, not after it was given on 2026-12-20/, 1, F1],
+  ['authority.superseded', [accepted, acceptance({ status: 'superseded', superseded_by: 'SIGH-0102', decides: [decidesEntry('CRAP-0101')] }), { id: 'SIGH-0102', kind: 'decision', supersedes: ['SIGH-0101'] }], /SIGH-0101 was superseded by SIGH-0102 on 2026-12-20, and the later of its date and this decision's, 2026-12-20, is not before it/, 1, F1],
   ['binding.missing', [accepted, acceptance()], /authority: SIGH-0101 does not name CRAP-0101 in "decides:"/, 1, F1],
   ['binding.digest', [accepted, acceptance({ decides: [`CRAP-0101@sha256:${'0'.repeat(64)}`] })], /SIGH-0101 accepted this decision's Decision section with digest sha256:0{64}, but the section now has sha256:[0-9a-f]{64}/, 1, F1],
   ['binding.form', [accepted, acceptance({ decides: ['CRAP-0101'] })], /decides: CRAP-0101 needs the digest of the Decision section it accepted/, 1, F1],
