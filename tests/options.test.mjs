@@ -72,7 +72,7 @@ test('--status takes its value in either form, and without one is a usage error'
 });
 
 test('a value equal to a command name is a value', () => {
-  const store = makeStore({ config: { classifications: ['list', 'check'], publishable: ['list'] } });
+  const store = makeStore({ config: { classifications: ['list', 'check'] } });
   try {
     const r = runCrap(['new', '--classification', 'check', 'crap', 'A decision'], { cwd: store.root });
     assert.equal(r.status, 0, r.stderr);

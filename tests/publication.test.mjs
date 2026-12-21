@@ -7,6 +7,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { packageRoot, loadConfig } from '../lib/records.mjs';
 import { makeStore, runCrap } from './helpers.mjs';
+import { scanRedaction } from '../lib/redaction.mjs';
 
 const SKIP = new Set(['.git', 'node_modules', 'LICENSES']);
 function textFiles(dir = packageRoot, out = []) {
@@ -281,6 +282,123 @@ test('"public" must be true or false, and a public store needs a publishable cla
         assert.equal(error.code, 'config.invalid');
         assert.match(error.message, message);
       }
+    } finally { store.cleanup(); }
+  }
+});
+
+test('an unclosed fence is not code, so the markers after it are reported', () => {
+  const store = makeStore({ config: PUBLIC, records: [{ id: 'EV-0101', sections: { Claim: 'Example:\n\n```\n<!-- crap:redact -->secret<!-- /crap:redact -->' } }] });
+  try {
+    assert.deepEqual(codesOf(runCrap(['check', '--json'], { cwd: store.root })), ['publication.redaction']);
+  } finally { store.cleanup(); }
+});
+
+test('a fence inside an HTML comment does not hide a later marker', () => {
+  for (const claim of ['<!-- note\n```\n-->\n\n<!-- crap:redact -->\nsecret', '<!-- note\n```\n-->\n<!-- crap:redact -->\nsecret\n```']) {
+    const store = makeStore({ config: PUBLIC, records: [{ id: 'EV-0101', sections: { Claim: claim } }] });
+    try {
+      assert.deepEqual(codesOf(runCrap(['check', '--json'], { cwd: store.root })), ['publication.redaction'], claim);
+    } finally { store.cleanup(); }
+  }
+});
+
+test('any other mention of crap:redact outside code is reported once, at its line', () => {
+  const cases = {
+    'an empty comment, <!-->, before a marker': 'Text <!--> <!-- crap:redact --> secret',
+    'an empty comment, <!--->, before a marker': 'Text <!---> <!-- crap:redact --> secret',
+    'an unclosed comment that swallows a marker': 'Text <!-- note <!-- crap:redact --> secret',
+    'an unclosed comment at the end': 'Text <!-- note crap:redact',
+    'a backslash-escaped marker': 'Text \\<!-- crap:redact --> secret',
+    'a code span inside an HTML block': '<div>\n`<!-- crap:redact -->`\n</div>',
+    'a marker over two block-quoted lines': '> <!--\n> crap:redact -->\n> secret',
+    'a comment with other words': 'Text <!-- crap:redact this -->',
+    'plain text in another case': 'See CRAP:Redact in the governance document.',
+  };
+  for (const [name, claim] of Object.entries(cases)) {
+    const store = makeStore({ config: PUBLIC, records: [{ id: 'EV-0101', sections: { Claim: claim } }] });
+    try {
+      const r = runCrap(['check', '--json'], { cwd: store.root });
+      const problems = JSON.parse(r.stdout).problems;
+      assert.deepEqual(problems.map((p) => p.code), ['publication.redaction'], name);
+      const lines = fs.readFileSync(store.paths['EV-0101'], 'utf8').split('\n');
+      assert.match(lines[problems[0].line - 1], /crap:redact/i, name);
+    } finally { store.cleanup(); }
+  }
+  const store = makeStore({ config: PUBLIC, records: [{ id: 'EV-0101', sections: { Claim: 'One crap:redact.\n\nTwo crap:redact, and `crap:redact` in code.' } }] });
+  try {
+    const problems = JSON.parse(runCrap(['check', '--json'], { cwd: store.root }).stdout).problems;
+    assert.equal(problems.length, 2);
+    assert.match(problems[0].message, /^mentions crap:redact outside code; a public store cannot hold redaction markers/);
+    assert.equal(problems[1].line, problems[0].line + 2);
+  } finally { store.cleanup(); }
+});
+
+test('crap/README.md and other Markdown files under a public store are checked for markers', () => {
+  const files = {
+    'crap/README.md': '# Records\n\n<!-- crap:redact -->\nsecret\n<!-- /crap:redact -->\n',
+    'crap/notes.md': 'Text.\n\nA crap:redact mention.\n',
+    'crap/piss/lane/x.md': 'Shown as `<!-- crap:redact -->`, in code.\n',
+  };
+  const store = makeStore({ config: PUBLIC, records: [{ id: 'EV-0101' }], files });
+  try {
+    const r = runCrap(['check', '--json'], { cwd: store.root });
+    assert.equal(r.status, 1, r.stdout);
+    const problems = JSON.parse(r.stdout).problems.filter((p) => p.code === 'publication.redaction');
+    assert.deepEqual(problems.map((p) => [p.file, p.line]), [['crap/README.md', 3], ['crap/notes.md', 3]]);
+  } finally { store.cleanup(); }
+  const quiet = makeStore({ config: PRIVATE, records: [{ id: 'EV-0101' }], files });
+  try {
+    const r = runCrap(['check', '--json'], { cwd: quiet.root });
+    assert.deepEqual(codesOf(r).filter((c) => c.startsWith('publication.')), []);
+  } finally { quiet.cleanup(); }
+});
+
+test('the scan takes linear time on hostile input', () => {
+  const inputs = {
+    'a comment of 200 KB of white space': `<!--${' '.repeat(200000)}x-->`,
+    '20,000 markers': '<!-- crap:redact -->x<!-- /crap:redact -->\n'.repeat(20000),
+    '20,000 mentions': 'crap:redact '.repeat(20000),
+    'unmatched backtick runs': '` `` ``` `````'.repeat(20000),
+    'unclosed fences of falling length': Array.from({ length: 600 }, (_, i) => '`'.repeat(603 - i)).join('\n'),
+    'unclosed comment openings': '<!--'.repeat(50000),
+    'a tag that never closes': `<a${' b'.repeat(100000)}`,
+  };
+  for (const [name, text] of Object.entries(inputs)) {
+    const start = process.hrtime.bigint();
+    scanRedaction(text);
+    const ms = Number(process.hrtime.bigint() - start) / 1e6;
+    assert.ok(ms < 500, `${name}: ${ms.toFixed(0)} ms`);
+  }
+  assert.equal(scanRedaction('<!-- crap:redact -->x<!-- /crap:redact -->\n'.repeat(20000)).markers.length, 40000);
+});
+
+test('publishable defaults to "public" only where the store has that classification', () => {
+  const store = makeStore({ config: { classifications: ['open', 'internal'] }, records: [{ id: 'EV-0101', classification: 'open' }] });
+  try {
+    assert.deepEqual(loadConfig(store.crapDir).publishable, []);
+    assert.equal(runCrap(['check', '--strict'], { cwd: store.root }).status, 0);
+    const r = runCrap(['new', 'piss', 'A proposal', '--classification', 'open'], { cwd: store.root });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(path.basename(r.stdout.trim()), /^PISS-R[0-9a-f]{24}\.md$/);
+  } finally { store.cleanup(); }
+  const withPublic = makeStore({ config: { classifications: ['public', 'internal'] } });
+  try {
+    assert.deepEqual(loadConfig(withPublic.crapDir).publishable, ['public']);
+  } finally { withPublic.cleanup(); }
+});
+
+test('an explicit publishable must be a subset of the classifications, and a public store needs one', () => {
+  for (const [cfg, message] of [
+    [{ classifications: ['open', 'internal'], publishable: ['public'] }, /^publishable "public" is not a classification$/],
+    [{ classifications: ['open', 'internal'], public: true }, /^a public store needs at least one publishable classification$/],
+  ]) {
+    const store = makeStore({ config: cfg });
+    try {
+      const r = runCrap(['check', '--json'], { cwd: store.root });
+      assert.equal(r.status, 2, JSON.stringify(cfg));
+      const { error } = JSON.parse(r.stdout);
+      assert.equal(error.code, 'config.invalid');
+      assert.match(error.message, message);
     } finally { store.cleanup(); }
   }
 });

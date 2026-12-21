@@ -212,7 +212,7 @@ test('new records assert no author and no observation; --by sets proposed_by on 
 });
 
 test('the classification comes from --classification or the configured list, never a guess', () => {
-  const store = makeStore({ config: { classifications: ['open', 'internal'], publishable: ['open'] } });
+  const store = makeStore({ config: { classifications: ['open', 'internal'] } });
   try {
     const refused = runCrap(['new', 'crap', 'A decision'], { cwd: store.root });
     assert.equal(refused.status, 2);
