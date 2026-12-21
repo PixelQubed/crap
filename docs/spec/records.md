@@ -27,7 +27,7 @@ Folders without records MAY be omitted. A store is a folder named `crap` that ho
 |---|---|---|---|
 | `format` | A whole number, 0 or more | `0` | The store's format. Format 1 is the store of specification 0.2. |
 | `classifications` | A non-empty list of names | The [default list](governance.md#classifications) | The classifications, least to most restrictive |
-| `publishable` | A list of names from `classifications` | `["public"]` | The classifications that may be published |
+| `publishable` | A list of names from `classifications` | `["public"]` when `public` is a classification, otherwise `[]` | The classifications that may be published |
 | `public` | `true` or `false` | `false` | Whether the store itself is published, for example in a public repository ([governance](governance.md#public-stores)) |
 
 ```json
@@ -105,6 +105,6 @@ Records are never deleted to change history. A superseded record keeps its origi
 6. **Classification inheritance.** A record MUST be at least as restricted as every record in its `derived_from`, unless `declassified_by` names a SIGH record. That SIGH record MUST NOT be revoked, MUST be of a kind that can decide (rule 3), and MUST NOT be the record itself.
 7. **Recipients imply restriction.** A record with `recipients` MUST NOT use a publishable classification.
 8. **Links resolve.** Relative Markdown links in records, and with `--links` in the whole project, point at existing files and headings.
-9. **A public store holds only what may be published.** In a store whose `config.json` has `"public": true`, every record's classification MUST be publishable, and a record's body MUST NOT hold a redaction marker outside code ([governance](governance.md#public-stores)).
+9. **A public store holds only what may be published.** In a store whose `config.json` has `"public": true`, every record's classification MUST be publishable, and a record's body and every other Markdown file in the store MUST NOT hold a redaction marker, or any other occurrence of `crap:redact`, outside code ([governance](governance.md#public-stores)).
 
 `crap check` also warns, and fails only with `--strict`, when a record's `declassified_by` names a SIGH record that has been superseded, and when a proposal of `observed`, `documented` or `human-specified` origin is `verified` but cites no `evidence`. A proposal of any other origin in that state fails rule 5. Each rule's problem code is listed in [the CLI design](../cli.md#problems-and-exit-codes).

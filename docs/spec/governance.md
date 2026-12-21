@@ -55,7 +55,7 @@ In a public store:
 
 - every record's classification MUST be in `publishable`;
 - a record MUST NOT have `recipients` (as everywhere, a record with recipients cannot be publishable);
-- a record's body MUST NOT hold a redaction marker outside code. A marker is the HTML comment `<!-- crap:redact -->` or `<!-- /crap:redact -->`. A marker shown as text, in a fenced code block or an inline code span, is not a marker;
+- a record's body MUST NOT hold a redaction marker outside code, and neither may any other Markdown file in the store, such as `crap/README.md`. A marker is the HTML comment `<!-- crap:redact -->` or `<!-- /crap:redact -->`. Only two things count as code: a fenced code block that is closed, whose opening line has at most three spaces before the fence, and an inline code span that opens and closes on one line, outside an HTML block. A fence that is never closed is not code. Any other occurrence of the text `crap:redact`, in any case, whether in a comment or in plain text, is treated as a marker, because a tool that misses a marker publishes the text it marks;
 - a writer creates new records at a publishable classification, and MUST NOT create one at any other.
 
 A record that may not be published belongs in a store that is not public, kept outside the published repository. In any store, a record whose classification is not publishable is named by its identifier alone, without a slug, so that its title does not reach file names, version-control logs or listings ([identifiers](records.md#identifiers)).

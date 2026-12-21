@@ -47,6 +47,8 @@ crap new crap --by human "Use SQLite for the local cache"
 crap check                                      # validate records, references and authority
 ```
 
+New records are classified `project`, which is not publishable, so they are named `<id>.md`, without the title, until you pass `--classification public`. If your repository is public, set `"public": true` in `crap/config.json`: `crap check` then refuses records that may not be published, and `crap new` defaults to `public`. See [public stores](docs/spec/governance.md#public-stores).
+
 `crap new` makes a draft: a decision starts `proposed`, and nothing makes it accepted by itself. Acceptance needs a SIGH record that quotes the human's own words, which the decision names in `authority:` when its status becomes `accepted`. Create one with `crap new sigh "Owner accepts the cache design"`, write what was actually said, and `crap check` will tell you if the two do not agree. Never record an approval that did not happen.
 
 From any subfolder, `crap` finds your project's store by looking upwards, as far as the repository root (or the file-system root, outside a repository). Only `crap init` creates one. More: `crap list piss` shows open questions at a glance, and `crap inspect <id>` shows one record and what refers to it. See the [command reference](docs/cli.md).
