@@ -1,9 +1,9 @@
 ---
-id: {{id}}
+id: "{{id}}"
 type: evidence
-title: {{title}}
+title: "{{title}}"
 status: current
-date: {{date}}
+date: "{{date}}"
 classification: project
 origin: unknown
 verification: unverified

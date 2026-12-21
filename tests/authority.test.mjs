@@ -45,8 +45,9 @@ test('a revoked authority is reported as revoked, whatever its kind', () => {
 });
 
 test('"authority:" on any record that is not a decision is an error, even "none"', () => {
+  // Each type has only its own fields, so the schema reports it, once.
   for (const id of ['PISS-0101', 'SNITCH-0101', 'SIGH-0102', 'EV-0101']) for (const authority of ['SIGH-0101', 'none']) {
-    assert.deepEqual(problems([{ id, authority }, { id: 'SIGH-0101', kind: 'acceptance' }]), [['authority.placement', id]], `${id} with authority ${authority}`);
+    assert.deepEqual(problems([{ id, authority }, { id: 'SIGH-0101', kind: 'acceptance' }]), [['schema.invalid', id]], `${id} with authority ${authority}`);
   }
 });
 
@@ -117,8 +118,8 @@ test('"decides:" in the wrong form for its kind fails with binding.form', () => 
   for (const kind of ['decision', 'override', 'delegation']) assert.deepEqual(form({ kind, decides: [decidesEntry('CRAP-0101', RETENTION)] }), once, `${kind} with a digest`);
   for (const kind of ['objective', 'constraint']) assert.deepEqual(form({ kind, decides: ['CRAP-0101'] }), once, `${kind} with "decides:"`);
   assert.deepEqual(form({ kind: 'decision', decides: ['CRAP-0101', 'CRAP-0101'] }), once, 'the same decision twice');
-  // On a record that is not a SIGH record.
-  assert.deepEqual(checked([{ id: 'PISS-0101', decides: ['CRAP-0101'] }, { id: 'CRAP-0101' }]), [['binding.form', 'PISS-0101', 'error']]);
+  // On a record that is not a SIGH record, the schema reports the field, in any format.
+  assert.deepEqual(checked([{ id: 'PISS-0101', decides: ['CRAP-0101'] }, { id: 'CRAP-0101' }]), [['schema.invalid', 'PISS-0101', 'error']]);
 });
 
 test('a "decides:" entry naming a proposal fails with binding.target, and a missing one with ref.missing', () => {
@@ -135,6 +136,7 @@ test('each new rule is an error at format 1 and a warning at format 0', () => {
     'binding.form': [decision, { id: 'SIGH-0101', kind: 'acceptance', decides: ['CRAP-0101'] }],
     'binding.target': [{ id: 'PISS-0101' }, { id: 'SIGH-0101', kind: 'decision', decides: ['PISS-0101'] }],
     'authority.superseded': [decision, { ...acceptance, status: 'superseded', superseded_by: 'SIGH-0102' }, { id: 'SIGH-0102', kind: 'decision', supersedes: ['SIGH-0101'] }],
+    'frontmatter.legacy': [{ id: 'EV-0101', title: "'Single quotes'" }],
   };
   assert.deepEqual(Object.keys(cases).sort(), Object.keys(FROM_FORMAT).sort());
   for (const [code, records] of Object.entries(cases)) for (const [config, severity] of [[F1, 'error'], [{ format: 0 }, 'warning'], [null, 'warning']]) {

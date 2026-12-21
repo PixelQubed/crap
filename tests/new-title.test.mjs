@@ -168,16 +168,38 @@ test('property: every random title is refused or read back exactly', () => {
   assert.ok(accepted > 1000 && refused > 300, `${accepted} accepted, ${refused} refused`);
 });
 
+// What the front-matter grammar cannot hold: control characters, the tab, NEL, the line and paragraph separators, the byte
+// order mark, and U+FFFE and U+FFFF. The writer refuses them, and an empty list item.
+const UNWRITABLE = /[\u0000-\u001f\u007f-\u009f\u2028\u2029\ufeff\ufffe\uffff]/;
+
+/** Format `data` and read it back: the same data, in the grammar. Returns false when the writer refused it, as it must. */
+function roundTrip(data, label) {
+  let written;
+  try {
+    written = formatFrontMatter(data);
+  } catch (e) {
+    const values = Object.values(data).flat();
+    assert.ok(values.some((v) => UNWRITABLE.test(v)) || Object.values(data).some((v) => Array.isArray(v) && v.includes('')), `${label}: refused only what the grammar cannot hold (${e.message})`);
+    return false;
+  }
+  const back = parseRecord(written);
+  assert.deepEqual(back.data, data, label);
+  assert.deepEqual(back.legacy, [], label);
+  return true;
+}
+
 test('property: formatFrontMatter and parseRecord round-trip random lists and scalars', () => {
   const next = random(42);
   const value = () => text(next, 8).replace(/[\n\r\u2028\u2029]/g, '');
+  let written = 0;
   for (let i = 0; i < 3000; i++) {
     const data = { title: value(), recipients: Array.from({ length: Math.floor(next() * 4) }, value), refs: [] };
-    assert.deepEqual(parseRecord(formatFrontMatter(data)).data, data, JSON.stringify(data));
+    if (roundTrip(data, JSON.stringify(data))) written++;
   }
+  assert.ok(written > 2000, `${written} written`);
 });
 
-test('property: whatever the parser reads, the formatter writes back as the same data', () => {
+test('property: whatever the parser reads, the formatter writes back as the same data, or refuses what the grammar cannot hold', () => {
   const next = random(7);
   let parsed = 0;
   for (let i = 0; i < 3000; i++) {
@@ -186,7 +208,7 @@ test('property: whatever the parser reads, the formatter writes back as the same
     let data;
     try { data = parseRecord(doc).data; } catch { continue; }
     parsed++;
-    assert.deepEqual(parseRecord(formatFrontMatter(data)).data, data, JSON.stringify(doc));
+    roundTrip(data, JSON.stringify(doc));
   }
   assert.ok(parsed > 1000);
 });

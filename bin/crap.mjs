@@ -202,8 +202,9 @@ function cmdInspect(id, project) {
   const rec = byId.get(id);
   if (!rec) die(`no record ${id}`);
   console.log(escapeUnsafe(rel(rec.file)));
-  // The front matter as written by the same formatter as "crap new", so it reads back as the same values.
-  console.log(formatFrontMatter(rec.data).split('\n').map(escapeUnsafe).join('\n'));
+  // The front matter as written by the same formatter as "crap new", so it reads back as the same values. A value the
+  // grammar cannot hold, which only a record read as earlier versions read it can have, is shown in quotes.
+  console.log(formatFrontMatter(rec.data, { lenient: true }).split('\n').map(escapeUnsafe).join('\n'));
   // Only reference fields count: a title or a name that happens to equal the id is not a reference.
   const inbound = records.filter((r) => r !== rec && [...edges(r.data)].some((e) => e.target === id));
   if (inbound.length) console.log(escapeUnsafe(`referenced by: ${inbound.map((r) => r.data.id).join(', ')}`));

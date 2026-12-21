@@ -12,8 +12,8 @@ CRAP has four layers. Each depends only on the layers above it in this list.
 ## Design choices
 
 - **Files, not a service.** Records are text in the repository they describe, versioned with the code, reviewable in pull requests, and readable without CRAP installed. There is no database, daemon or cloud dependency. Indexes are regenerated from the files when needed.
-- **A strict front-matter subset.** Machine-readable fields sit in a small block that needs no YAML library to parse. Everything else is prose for people.
-- **One schema, interpreted.** `schemas/record.schema.json` is the single definition of front matter. The tooling interprets it with a small JSON Schema subset and refuses keywords it does not implement, so the schema and the checker cannot drift silently. Other implementations can use any JSON Schema validator.
+- **CRAP's own front-matter grammar.** Machine-readable fields sit in a small block with a [grammar of its own](spec/records.md#front-matter), which needs no library to parse and which YAML readers can still display. Everything else is prose for people.
+- **One schema, interpreted.** `schemas/record.schema.json` is the single definition of front matter. The tooling interprets it with a small JSON Schema subset and refuses keywords it does not implement, so the schema and the checker cannot drift silently. Other implementations can use any JSON Schema 2020-12 validator that asserts `format`, for the calendar check of dates.
 - **Deterministic checks.** References, lifecycles, authority, inheritance and links are checked by code. No rule depends on a model's judgement. Agents are users of the tooling, not part of it.
 - **Progressive reading.** Tools give one line per record (`list`) or one record with its inbound references (`inspect`), so people and agents read only what they need.
 - **Specification first, tooling second.** The CLI implements the specification. It does not define it, and other tools may implement it differently.

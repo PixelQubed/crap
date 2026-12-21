@@ -47,7 +47,7 @@ With `--json` it prints `{ "store": "crap", "created": ["crap/config.json", ...]
 
 ### Store format
 
-`crap/config.json` states the store's format as `"format": <n>`, a whole number. A store without it is format 0. This tool reads formats 0 and 1, and `crap init` writes `"format": 1`. Format 1 is the store of [specification 0.2](spec/README.md#changes-in-02), with random identifiers and approval binding. The rules that came with format 1 are errors in a store of format 1 and warnings in a store of format 0; the [code table](#problems-and-exit-codes) says which. Every command that reads or writes a store, `check` (with `--all`, every store it reads), `new`, `list`, `inspect` and `accept`, stops with `config.format` and exit 2 when the format is higher, before it reads or writes a record: `this store uses format 2; upgrade CRAP to read it`. A `format` that is not a whole number of 0 or more is `config.invalid`.
+`crap/config.json` states the store's format as `"format": <n>`, a whole number. A store without it is format 0. This tool reads formats 0 and 1, and `crap init` writes `"format": 1`. Format 1 is the store of [specification 0.2](spec/README.md#changes-in-02), with random identifiers, approval binding and the front-matter grammar. The rules that came with format 1 are errors in a store of format 1 and warnings in a store of format 0; the [code table](#problems-and-exit-codes) says which. Every command that reads or writes a store, `check` (with `--all`, every store it reads), `new`, `list`, `inspect` and `accept`, stops with `config.format` and exit 2 when the format is higher, before it reads or writes a record: `this store uses format 2; upgrade CRAP to read it`. A `format` that is not a whole number of 0 or more is `config.invalid`.
 
 ### Public stores
 
@@ -121,12 +121,13 @@ Human output shows each problem as `<file>[:<line>]  [warning: ]<message> [<code
 | Code | Severity | Meaning |
 |---|---|---|
 | `file.unreadable` | error | A Markdown file could not be read, for example a broken symbolic link or a file without read permission |
-| `parse.frontmatter` | error | A record's front matter is not the supported subset |
-| `schema.invalid` | error | A front-matter field breaks the record schema |
+| `parse.frontmatter` | error | A record's front matter cannot be read: it is in neither the [grammar](spec/records.md#front-matter) nor the looser form earlier versions read, or its delimiters are not lines of exactly `---` |
+| `frontmatter.legacy` | error | A front-matter line is in the looser form earlier versions read, such as a single-quoted value, a `#` comment line or a blank line, and is read as they read it. The message gives the line in the grammar. A warning in a store of format 0. |
+| `schema.invalid` | error | A front-matter field breaks the record schema: a value of the wrong form, a date that is not in the calendar, or a field that the record's type does not have, which the message names. Reported once per field. |
 | `id.duplicate` | error | More than one record has the same ID |
 | `id.folder` | error | The ID prefix or the `type` does not match the record's folder |
 | `file.name` | error | The file name is neither `<id>-<slug>.md` nor `<id>.md` |
-| `section.missing` | error | A required body section is missing |
+| `section.missing` | error | A required body section is missing. A heading inside a code fence is not a section. |
 | `ref.missing` | error | A reference names a record that does not exist |
 | `ref.ambiguous` | error | A reference names an ID that more than one record has |
 | `ref.type` | error | A reference names a record of the wrong type |
@@ -136,7 +137,6 @@ Human output shows each problem as `<file>[:<line>]  [warning: ]<message> [<code
 | `authority.ended` | warning | A decision's authority record was superseded or revoked after both its own date and the decision's date. The decision stands; new decisions cite the authority in force. |
 | `authority.kind` | error | The authority record's kind cannot decide, or cannot be cited by a proposed decision, which may cite an `objective`, `constraint`, `delegation` or `review` |
 | `authority.polarity` | error | An accepted decision names a `rejection`, or a rejected decision an `acceptance` |
-| `authority.placement` | error | A record that is not a decision has an `authority` field |
 | `binding.missing` | error | A decision's authority record does not name it in `decides`. A delegation need not. A warning in a store of format 0. |
 | `binding.digest` | error | The digest in an active acceptance, rejection or review, or in a decision's own authority after it was superseded or revoked, does not match the decision's current Decision section; or the decision has no Decision section, an empty one, or another heading that reads as one. Reported on the decision, with both digests. A warning in a store of format 0. |
 | `binding.form` | error | `decides` on a record that is not a SIGH record, or on an `objective` or `constraint`; an acceptance or rejection entry without a digest, or the entry of a review that accepted or rejected the decision; a digest on a `decision`, `override` or `delegation`; or the same decision named twice. A warning in a store of format 0. |

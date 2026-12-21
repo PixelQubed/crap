@@ -56,9 +56,60 @@ Duplicate IDs invalidate the store. A reader MUST NOT select a target for an amb
 
 ## Format
 
-A record is a Markdown file that starts with a front-matter block between `---` lines, followed by a body with the sections its type requires.
+A record is a Markdown file, in UTF-8, that starts with front matter, followed by a body with the sections its type requires.
 
-The front matter uses a strict subset of YAML: `key: value`, `key: [a, b]`, or `key:` followed by `  - item` lines. Values are strings or lists of strings. Nested maps, multi-line strings, anchors and other YAML features MUST NOT be used. The subset keeps records readable, diffable and parseable without dependencies.
+### Front matter
+
+CRAP defines its own front-matter grammar. It is small, so that records stay readable, diffable and parseable without a library, and every reader reads them alike.
+
+**Lines.** A byte order mark at the start of the file is ignored. CR LF and a lone CR are read as LF. The first line is exactly `---`, and the front matter ends at the next line that is exactly `---`. A line such as `--- ` with a space after it, `----` or `---x` is not a delimiter: front matter that starts with one, contains one or is never closed cannot be read. The body is everything after the closing line.
+
+**Grammar.** Each line between the delimiters is one `line` below, in ABNF ([RFC 5234](https://www.rfc-editor.org/rfc/rfc5234)) over Unicode code points:
+
+```abnf
+line        = field / list-start / list-item
+field       = key ":" SP value
+list-start  = key ":"                       ; followed by one or more list-item lines
+list-item   = SP SP "-" SP item
+key         = %x61-7A *(%x61-7A / %x30-39 / "_")
+value       = list / quoted / plain
+item        = quoted / plain                ; not empty
+list        = "[" [ entry *("," SP entry) ] "]"
+entry       = quoted / list-plain           ; not empty
+quoted      = DQUOTE *(qchar / "\" DQUOTE / "\\") DQUOTE
+qchar       = <any vchar except DQUOTE and "\">
+plain       = 1*vchar                       ; and the rules below
+list-plain  = 1*vchar                       ; the same rules, and the rule for lists
+vchar       = %x20-7E / %xA0-2027 / %x202A-D7FF / %xE000-FEFE / %xFF00-FFFD / %x10000-10FFFF
+```
+
+A plain value:
+
+1. does not start or end with a space;
+2. does not start with any of `-` `?` `:` `,` `[` `]` `{` `}` `#` `&` `*` `!` `|` `>` `'` `"` `%` `@` and `` ` ``;
+3. does not end with `:`;
+4. does not contain `: ` (a colon and a space) or ` #` (a space and a number sign);
+5. in a list between brackets, also contains none of `,` `[` `]` `{` `}` `"` and `'`.
+
+A value that breaks one of these rules is written in double quotes.
+
+**Meaning.** A plain value is its text, exactly. A quoted value is the text between the quotes, where `\"` is a quote and `\\` a backslash; a backslash before anything else is not allowed. `""` is the empty text, which a list item cannot be. A list is its items, in order; `[]` is the empty list. The items of a `list-start` are the `list-item` lines that follow it, and a `list-item` follows only a `list-start` or another `list-item`. Each key appears once; a second line with the same key is an error. Values are therefore text or lists of text.
+
+Nothing else is front matter: no single quotes, comments, blank lines, multi-line values, nested maps, anchors, aliases or tags.
+
+**Earlier records.** Versions of CRAP before this grammar read a looser form. A line in that form is read as they read it, and reported as `frontmatter.legacy`, which is a warning in a store of format 0 and an error from format 1 ([problems](../cli.md#problems-and-exit-codes)):
+
+- a blank line, or a line whose first character other than white space is `#`, is ignored;
+- a list item is a line of white space, `-`, white space and the item;
+- a field is the key, `:`, white space and the value, or the key and `:` alone, which starts a list, empty if no item follows;
+- a value or item has the white space at either end removed, and then one pair of matching outer quotes, `"` or `'`, with nothing inside them read as an escape, so `'It''s'` is `It''s`;
+- a value that starts with `[` and ends with `]` is a list: the text between them is split at each comma outside a run of text between matching quotes, each part is read as a value is, and empty parts are left out.
+
+Such a line is rewritten in the grammar by writing its value as above. A line in neither form makes the record unreadable (`parse.frontmatter`).
+
+**Writers.** A writer writes a value plain where the rules allow it and in double quotes otherwise, and a list between brackets or as `list-item` lines. A value with a character outside `vchar`, such as a tab or a line break, cannot be written, and neither can an empty list item. `crap new` and `crap inspect` write front matter that reads back as the same values.
+
+*Design note, not a rule:* every front matter in this grammar is also a YAML 1.2 document that a YAML reader reads without error, with each value as the same text, so code-hosting sites can still show it as a table. A YAML reader may give some plain values another type, such as `2026-12-20` as a date or `true` as a boolean, and some older YAML readers refuse a colon inside a list item, such as `[CRAP-0001@sha256:...]`. Readers MUST use this grammar, not a YAML parser.
 
 ### Common fields
 
@@ -68,7 +119,7 @@ The front matter uses a strict subset of YAML: `key: value`, `key: [a, b]`, or `
 | `type` | yes | `decision`, `proposal`, `challenge`, `authority` or `evidence` |
 | `title` | yes | 3 to 120 characters |
 | `status` | yes | A status from the type's lifecycle |
-| `date` | yes | `YYYY-MM-DD`, when the record was created |
+| `date` | yes | When the record was created: a date that exists in the Gregorian calendar, as `YYYY-MM-DD`. `2026-02-31` is not one. |
 | `classification` | yes | A classification from the project's configured list ([governance](governance.md)) |
 | `recipients` | no | Who may receive the record when its classification is restricted |
 | `refs` | no | Related records, by id. A reference does not copy content. |
@@ -77,11 +128,15 @@ The front matter uses a strict subset of YAML: `key: value`, `key: [a, b]`, or `
 | `supersedes`, `superseded_by` | no | Lineage: the records this one replaces, and the record that replaced it. Each side names the other. |
 | `declassified_by` | no | The SIGH record that allowed a less restrictive classification than inheritance requires. It is a human decision in force ([governance](governance.md#inheritance)). |
 
-Type-specific fields are defined in each component's document.
+Type-specific fields are defined in each component's document. A record has only the common fields and its own type's fields, which the schema lists for each type; any other field is an error that names the record's type (`schema.invalid`).
+
+A reader MUST refuse a field it does not know, naming it, and MUST NOT ignore it. This is the compatibility rule for fields that a later version adds: a reader that predates a field fails on it loudly instead of misreading the record.
 
 ### Body sections
 
 Each type requires the second-level headings listed in its document. A section that has nothing to say MUST say so ("None recorded.", "Unknown.") rather than being omitted or filled with invented content.
+
+A section is a level-2 heading outside a code fence, found as for [the decision digest](sigh.md#the-decision-digest) (steps 1 to 3). A heading inside a fence, such as an example, is not a section, and a fence that is never closed runs to the end of the body.
 
 ## Lifecycles
 

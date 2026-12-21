@@ -1,9 +1,9 @@
 ---
-id: {{id}}
+id: "{{id}}"
 type: challenge
-title: {{title}}
+title: "{{title}}"
 status: open
-date: {{date}}
+date: "{{date}}"
 classification: project
 challenger: agent
 challenged: human

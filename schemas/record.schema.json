@@ -11,7 +11,7 @@
     "type": { "enum": ["decision", "proposal", "challenge", "authority", "evidence"] },
     "title": { "type": "string", "minLength": 3, "maxLength": 120 },
     "status": { "type": "string" },
-    "date": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+    "date": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "format": "date" },
     "classification": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
     "recipients": { "type": "array", "items": { "type": "string", "minLength": 1 } },
     "origin": { "enum": ["observed", "documented", "derived", "inferred", "human-specified", "unknown"] },
@@ -36,8 +36,10 @@
   },
   "allOf": [
     {
-      "if": { "properties": { "type": { "const": "decision" } } },
+      "if": { "required": ["type"], "properties": { "type": { "const": "decision" } } },
       "then": {
+        "title": "decision records",
+        "propertyNames": { "enum": ["id", "type", "title", "status", "date", "classification", "recipients", "refs", "evidence", "derived_from", "supersedes", "superseded_by", "declassified_by", "proposed_by", "authority"] },
         "required": ["proposed_by", "authority"],
         "properties": {
           "id": { "pattern": "^CRAP-" },
@@ -46,8 +48,10 @@
       }
     },
     {
-      "if": { "properties": { "type": { "const": "proposal" } } },
+      "if": { "required": ["type"], "properties": { "type": { "const": "proposal" } } },
       "then": {
+        "title": "proposal records",
+        "propertyNames": { "enum": ["id", "type", "title", "status", "date", "classification", "recipients", "refs", "evidence", "derived_from", "supersedes", "superseded_by", "declassified_by", "origin", "verification", "promoted_to"] },
         "required": ["origin", "verification"],
         "properties": {
           "id": { "pattern": "^PISS-" },
@@ -56,8 +60,10 @@
       }
     },
     {
-      "if": { "properties": { "type": { "const": "challenge" } } },
+      "if": { "required": ["type"], "properties": { "type": { "const": "challenge" } } },
       "then": {
+        "title": "challenge records",
+        "propertyNames": { "enum": ["id", "type", "title", "status", "date", "classification", "recipients", "refs", "evidence", "derived_from", "supersedes", "superseded_by", "declassified_by", "challenger", "challenged"] },
         "required": ["challenger", "challenged"],
         "properties": {
           "id": { "pattern": "^SNITCH-" },
@@ -66,8 +72,10 @@
       }
     },
     {
-      "if": { "properties": { "type": { "const": "authority" } } },
+      "if": { "required": ["type"], "properties": { "type": { "const": "authority" } } },
       "then": {
+        "title": "authority records",
+        "propertyNames": { "enum": ["id", "type", "title", "status", "date", "classification", "recipients", "refs", "evidence", "derived_from", "supersedes", "superseded_by", "declassified_by", "kind", "by", "decides", "revoked_by", "revocation"] },
         "required": ["kind", "by"],
         "properties": {
           "id": { "pattern": "^SIGH-" },
@@ -76,8 +84,10 @@
       }
     },
     {
-      "if": { "properties": { "type": { "const": "evidence" } } },
+      "if": { "required": ["type"], "properties": { "type": { "const": "evidence" } } },
       "then": {
+        "title": "evidence records",
+        "propertyNames": { "enum": ["id", "type", "title", "status", "date", "classification", "recipients", "refs", "evidence", "derived_from", "supersedes", "superseded_by", "declassified_by", "origin", "verification", "commits"] },
         "required": ["origin", "verification"],
         "properties": {
           "id": { "pattern": "^EV-" },

@@ -33,6 +33,9 @@ First published on 20 December 2026 as [PixelQubed/crap](https://github.com/Pixe
 - A `config.json` that lists its own `classifications` without `public`, and gives no `publishable`, was refused with `config.invalid`, because the default `publishable`, `["public"]`, was not among them. Without `publishable`, it is now `["public"]` where the store has that classification, and otherwise empty. A `publishable` that is given must still name only configured classifications.
 - An accepted decision's Decision section could be changed, by hand or by a clean merge of two branches, and `check` stayed clean, because a SIGH record named nothing. A SIGH record now names its decisions in `decides:`, and an acceptance, rejection or accepting review binds the text with a digest. A change to the Decision section is `binding.digest` ([CRAP-R764cb35cf1b7033a5c90d351](crap/decisions/CRAP-R764cb35cf1b7033a5c90d351-bind-each-acceptance-to-the-text-it-accepted.md)).
 - Revoking a SIGH record failed every decision it had authorised, whatever their dates, and superseding one had no effect. Both now take effect from the date of the record that superseded or revoked it. A decision whose authority and own record are both dated earlier stands, with an `authority.ended` warning, and the ended authority's digest must still match; a decision dated on or after the end fails.
+- The front matter's delimiters are lines of exactly `---`. A line of `----`, `--- ` or `---x` closed the front matter; it is now a `parse.frontmatter` error.
+- A `date` must exist in the calendar: `2026-02-31` and `2026-13-01` passed. Schema patterns are matched with Unicode semantics, and each field is reported once.
+- A `## Heading` inside a code fence is not counted as a required section, as it already was not for the Decision digest.
 
 ### Added
 
@@ -42,7 +45,7 @@ First published on 20 December 2026 as [PixelQubed/crap](https://github.com/Pixe
 
 ### Changed
 
-- Specification 0.2 (draft). Its changes are the random identifiers, the store format, public stores, the file-name rule, approval binding and authority over time ([docs/spec/README.md](docs/spec/README.md#changes-in-02)).
+- Specification 0.2 (draft). Its changes are the random identifiers, the store format, public stores, the file-name rule, approval binding, authority over time, the front-matter grammar and fields scoped to their record type ([docs/spec/README.md](docs/spec/README.md#changes-in-02)).
 - In a store of format 1, the authority of an accepted or rejected decision must name it in `decides:`, unless it is a delegation, and an acceptance, rejection or review that accepted or rejected it must carry the digest of its Decision section. Stores created by `crap init` since format 1 fail `check` until their SIGH records do; `crap accept` prints each line. In a store of format 0 these are warnings. CRAP's own SIGH records and the example project gained a `decides:` line, and nothing else.
 - A revoked SIGH record without `revoked_by:` is void from the start, as every revocation was before. One whose `revoked_by:` names a later record covers decisions given before that date, with a warning.
 - A proposed decision may cite a `review` as context.
@@ -65,10 +68,15 @@ First published on 20 December 2026 as [PixelQubed/crap](https://github.com/Pixe
 - A record file may be named `<id>.md` as well as `<id>-<slug>.md`, in the specification as in `check`. The `file.name` message says so.
 - New decisions have `proposed_by: []`, and new proposals and evidence have `origin: unknown`, instead of claiming an agent proposed them or an origin nobody stated.
 - `crap new` uses the `project` classification only when the store lists it, and otherwise asks for `--classification`.
-- `authority:` is allowed only on decisions. On any other record, even as `authority: none`, it is an `authority.placement` error.
+- `authority:` is allowed only on decisions. On any other record, even as `authority: none`, it is a `schema.invalid` error, as every field outside its record's type is.
 - A successor must list its predecessor in `supersedes:`, and a record listed in `supersedes:` must name the successor in `superseded_by:`. A decision's successor must be accepted, or itself superseded.
-- New problem codes: `authority.polarity`, `authority.placement`, `declassification.self`, `declassification.revoked`, `declassification.kind`, `lineage.self`, `lineage.cycle`, `lineage.type`, `lineage.mismatch`, `lineage.successor`, `evidence.self` and `verification.grounding` are errors; `declassification.superseded` and `verification.uncited`, for a proposal of observed, documented or human-specified origin marked `verified` without evidence, are warnings.
+- New problem codes: `authority.polarity`, `declassification.self`, `declassification.revoked`, `declassification.kind`, `lineage.self`, `lineage.cycle`, `lineage.type`, `lineage.mismatch`, `lineage.successor`, `evidence.self` and `verification.grounding` are errors; `declassification.superseded` and `verification.uncited`, for a proposal of observed, documented or human-specified origin marked `verified` without evidence, are warnings.
 - Any failure that stops a command exits 2 with one line on stderr, `crap: <message>`. With `--json`, it prints `{ "error": { "code", "file", "message" } }`. Some of these failures exited 1 with a stack trace.
+
+- The front matter has a grammar of CRAP's own, defined in [records](docs/spec/records.md#front-matter), in place of an unspecified subset of YAML. A value is plain, or in double quotes with `\"` and `\\` as the only escapes; a list is `[a, b]` or a run of `  - item` lines after `key:`. Single quotes, `#` comment lines, blank lines and looser spacing are no longer part of it: such a line is read as before and reported as `frontmatter.legacy`, a warning in a store of format 0 and an error from format 1, with the line rewritten in the grammar. `\"` and `\\` in double quotes are now escapes; earlier versions kept the backslashes. The store format is unchanged ([CRAP-R0aac49f9af187cd2e1f0074a](crap/decisions/CRAP-R0aac49f9af187cd2e1f0074a-define-crap-s-own-front-matter-grammar.md)).
+- `crap new` and `inspect` write a value with a quote or a backslash in double quotes with escapes; they used single quotes. A value with a tab or another control character, or an empty list item, cannot be written. `inspect` shows such a value, read from an earlier record, in quotes.
+- Each record type may have only the common fields and its own, which the schema lists for each type. Any other field is `schema.invalid`, naming the type, in a store of any format. CRAP's own records and the example project already kept to this.
+- The templates quote their `{{id}}`, `{{title}}` and `{{date}}` placeholders.
 
 ### Added
 
