@@ -63,6 +63,8 @@ test('the command exits 0 when clean, 1 on problems and 2 when it cannot run', (
   assert.equal(crap('check', root).status, 2, 'missing crap/ folder');
   assert.equal(crap('frobnicate').status, 2, 'unknown command');
   assert.equal(crap('new', 'nonsense', 'x', root).status, 2, 'unknown record type');
+  assert.equal(crap('new', 'crap', 'A decision', root).status, 2, 'no store: new creates none');
+  assert.equal(crap('init', root).status, 0);
   const created = crap('new', 'crap', 'A decision', root);
   assert.equal(created.status, 0, created.stderr);
   const file = path.resolve(created.stdout.trim());

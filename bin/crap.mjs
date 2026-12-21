@@ -1,20 +1,24 @@
 #!/usr/bin/env node
 // crap: the CRAP record tool. Namespaced, so it never shadows another command.
+//   crap init    [project] [--nested] [--json]             create the store: crap/ with config.json and the type folders
 //   crap check   [project] [--links] [--json] [--strict]  validate records (and, with --links, every Markdown link)
 //   crap new     <type> "<title>" [project]                create a record with a fresh, branch-independent id
 //                [--classification c] [--by human|agent]   (see "Creating records" in docs/cli.md)
 //   crap list    [type] [project] [--status s]             one line per record
 //   crap inspect <id> [project]                            one record's front matter, and what refers to it
+//   crap version                                           the tool's version (also --version)
+// Without a project, a command finds the store by walking up from the current folder, to the repository root.
 // Exit 0 when clean or with warnings only, 1 when errors were found (or warnings, with --strict),
 // 2 when the command cannot run. Problem codes are listed in docs/cli.md.
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { resolveCrapDir, loadConfig, loadStore, checkStore, edges, CrapError } from '../lib/records.mjs';
+import { findStore, nestedStores, packageRoot, loadConfig, loadStore, checkStore, edges, diagnostic, CrapError } from '../lib/records.mjs';
 import { checkLinks } from '../lib/links.mjs';
 import { formatFrontMatter } from '../lib/frontmatter.mjs';
 import { escapeUnsafe, escapeJson } from '../lib/text.mjs';
 import { prepareRecord, writeNew } from '../lib/writer.mjs';
+import { initStore } from '../lib/init.mjs';
 
 const ALIASES = new Map(Object.entries({ crap: 'decision', decision: 'decision', piss: 'proposal', proposal: 'proposal', snitch: 'challenge', challenge: 'challenge', sigh: 'authority', authority: 'authority', evidence: 'evidence', ev: 'evidence' }));
 const die = (msg, code = 'usage') => { throw new CrapError(code, msg); };
@@ -25,6 +29,8 @@ const slash = (f) => f.split(path.sep).join('/');
 // Values are given as "--name value" or "--name=value"; "--" ends the options.
 const COMMON = { json: { type: 'boolean' }, strict: { type: 'boolean' } };
 const OPTIONS = new Map(Object.entries({
+  init: { json: COMMON.json, nested: { type: 'boolean' } },
+  version: { json: COMMON.json },
   check: { ...COMMON, links: { type: 'boolean' } },
   new: { ...COMMON, by: { type: 'string' }, classification: { type: 'string' } },
   list: { ...COMMON, status: { type: 'string' } },
@@ -60,11 +66,15 @@ const formatProblem = (p) => escapeUnsafe(`  ${rel(p.file)}${p.line ? `:${p.line
 // Errors fail a command; warnings fail it only with --strict.
 const failed = (problems) => problems.some((p) => p.severity === 'error' || values.strict);
 
-/** The crap/ folder of a project; a command cannot run without one. */
+/**
+ * The store a command works on, which it cannot run without. With a project argument that is the project itself, if it is a
+ * store, or its crap/ folder; otherwise the nearest store found by walking up from the current folder. No command creates one.
+ */
 function storeDir(project) {
-  const root = path.resolve(project);
-  const crapDir = resolveCrapDir(root);
-  if (!fs.existsSync(crapDir)) die(`no crap/ folder in ${rel(root)}; create one with "crap new"`, 'store.missing');
+  const crapDir = findStore(project);
+  if (!crapDir) die(project === undefined
+    ? `no crap/ folder in ${rel(process.cwd())} or above it; create one with "crap init"`
+    : `no crap/ folder in ${rel(path.resolve(project))}; create one with "crap init"`, 'store.missing');
   return crapDir;
 }
 
@@ -76,13 +86,17 @@ function loadForReading(project) {
   return store;
 }
 
-function cmdCheck(project = '.') {
+function cmdCheck(project) {
   const crapDir = storeDir(project);
   const store = loadStore(crapDir);
   const { records, problems } = checkStore(store);
   // Records' own links always; with --links, every Markdown file in the project. Files already read are not read again.
-  const linkProblems = checkLinks(values.links ? path.dirname(crapDir) : crapDir, { texts: store.texts });
-  const all = [...problems, ...linkProblems];
+  const projectDir = path.dirname(crapDir);
+  const linkProblems = checkLinks(values.links ? projectDir : crapDir, { texts: store.texts });
+  // Other stores below the project are not read by this check, so each is said so.
+  const nested = nestedStores(projectDir, crapDir, store.config.nested).map((dir) =>
+    diagnostic('store.nested', dir, `another store, which this check does not read; check it with "crap check ${slash(rel(path.dirname(dir)))}"`));
+  const all = [...problems, ...nested, ...linkProblems];
   const errors = all.filter((p) => p.severity === 'error').length;
   const warnings = all.length - errors;
   if (values.json) console.log(escapeJson(JSON.stringify({ records: records.length, problems: all.map((p) => ({ ...p, file: slash(rel(p.file)) })), errors, warnings }, null, 1)));
@@ -96,10 +110,11 @@ function cmdCheck(project = '.') {
 // Windows tools that do not use long-path support cannot open a path longer than this.
 const WINDOWS_MAX_PATH = 259;
 
-function cmdNew(kind, title, project = '.') {
+function cmdNew(kind, title, project) {
   const type = ALIASES.get(kind);
   if (!type || title === undefined) die('usage: crap new <crap|piss|snitch|sigh|evidence> "<title>" [project] [--classification <name>] [--by human|agent]');
-  const crapDir = resolveCrapDir(project);
+  // The store must already exist: "new" creates a record, and only a missing type folder inside a store.
+  const crapDir = storeDir(project);
   // Nothing is written until the record has been checked in memory.
   const { id, file, text } = prepareRecord({
     type, title, crapDir, date: today(),
@@ -115,13 +130,24 @@ function cmdNew(kind, title, project = '.') {
   console.log(rel(file));
 }
 
+function cmdInit(project = '.') {
+  const { crapDir, created } = initStore(project, { nested: values.nested, show: rel });
+  if (values.json) console.log(escapeJson(JSON.stringify({ store: slash(rel(crapDir)), created: created.map((c) => `${slash(rel(crapDir))}/${c}`) }, null, 1)));
+  else console.log(rel(crapDir));
+}
+
+const version = () => JSON.parse(fs.readFileSync(path.join(packageRoot, 'package.json'), 'utf8')).version;
+function cmdVersion() {
+  console.log(values.json ? JSON.stringify({ version: version() }) : version());
+}
+
 // Front-matter values as text, so a wrongly typed field is shown rather than crashing the listing.
 const show = (v) => (v === undefined ? '?' : Array.isArray(v) ? `[${v.join(', ')}]` : String(v));
 
 function cmdList(a, b) {
   const type = ALIASES.get(a);
   const project = type ? b : a;
-  const { records } = loadForReading(project ?? '.');
+  const { records } = loadForReading(project);
   const status = values.status;
   const width = records.reduce((n, r) => Math.max(n, show(r.data.id).length), 12);
   for (const r of records) {
@@ -131,7 +157,7 @@ function cmdList(a, b) {
   }
 }
 
-function cmdInspect(id, project = '.') {
+function cmdInspect(id, project) {
   if (!id) die('usage: crap inspect <id> [project]');
   const { records, byId, ambiguous } = loadForReading(project);
   if (ambiguous.has(id)) die(`ambiguous id ${id}: ${records.filter((r) => r.data.id === id).map((r) => rel(r.file)).join(', ')}`);
@@ -145,12 +171,20 @@ function cmdInspect(id, project = '.') {
   if (inbound.length) console.log(escapeUnsafe(`referenced by: ${inbound.map((r) => r.data.id).join(', ')}`));
 }
 
-const help = () => console.log(fs.readFileSync(new URL(import.meta.url), 'utf8').split('\n').slice(1, 9).map((l) => l.replace(/^\/\/ ?/, '')).join('\n'));
+const help = () => {
+  // The comment at the top of this file, up to its first line that is not a comment.
+  const lines = fs.readFileSync(new URL(import.meta.url), 'utf8').split('\n').slice(1);
+  console.log(lines.slice(0, lines.findIndex((l) => !l.startsWith('//'))).map((l) => l.replace(/^\/\/ ?/, '')).join('\n'));
+};
 
 try {
+  // The one option that is a command: "crap --version" on its own.
+  if (argv.length === 1 && argv[0] === '--version') { cmdVersion(); process.exit(); }
   parseCommandLine();
   const [command, ...rest] = positional;
   switch (command) {
+    case 'init': cmdInit(rest[0]); break;
+    case 'version': cmdVersion(); break;
     case 'check': cmdCheck(rest[0]); break;
     case 'new': cmdNew(rest[0], rest[1], rest[2]); break;
     case 'list': cmdList(rest[0], rest[1]); break;

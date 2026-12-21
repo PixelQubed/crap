@@ -23,7 +23,7 @@ Priorities, not dates. Each phase lists what it depends on. CRAP adds no databas
 
 Depends on P0. Order follows the dependencies.
 
-1. **`crap init`** creates a project's record store and configuration.
+1. **`crap init`** creates a project's record store and configuration. Done.
 2. **Evidence tracking.** `crap collect` proposes draft EV records from test and gate output, and `validate` checks that EV `commits` exist in the repository. Depends on agreeing a neutral input format for check results.
 3. **Deterministic information filtering.** The redaction markers and the eligibility filter, as a library function with tests. Exports depend on it.
 4. **Disclosure generation.** `crap consolidate` regenerates level 3 and 4 indexes, and `crap export` writes filtered bundles. Depends on 3.

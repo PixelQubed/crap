@@ -31,6 +31,12 @@ First published on 20 December 2026 as [PixelQubed/crap](https://github.com/Pixe
 
 ### Changed
 
+- Commands find the store the same way. With a project argument, the argument is used if it is a store, otherwise its `crap/` folder; nothing above it is searched. Without one, the nearest store is found by walking up from the current folder, as far as the repository root (the first folder with `.git`). A store is a folder named `crap` that holds `config.json` or any of the type folders, so a store with only `piss/`, or only `config.json`, is a store. Commands run in a subfolder now read the project's store. `crap new crap "Title" ./crap` and `crap new piss "Title"` no longer write to two different stores, such as `crap/` and `crap/crap/` ([CRAP-Ra45d31773169b1d6fabef0a6](crap/decisions/CRAP-Ra45d31773169b1d6fabef0a6-find-the-store-from-any-subfolder-and-create-it-only-with-cr.md)).
+- `crap new` no longer creates a store. With none found it exits 2 with `store.missing` and says to run `crap init`. It still creates a missing type folder inside a store. Run `crap init` first where `new` used to create `crap/`.
+- `check` reports any other store below the project folder as a `store.nested` warning, so a monorepo root check is not taken for a check of its packages. A store can be listed under `"nested"` in `config.json`, as project folders relative to the root, to acknowledge it. CRAP's own configuration lists its example project.
+- The README quick start now sets CRAP up in the reader's own project, and says that a new record is a draft that only a SIGH record of a human's own words accepts.
+- `store.missing` is raised by every command that needs a store, and its message says to run `crap init`.
+- `crap init` and `crap version` are in the help text.
 - Every problem has a stable code, such as `ref.missing` or `authority.revoked`, and a severity, `error` or `warning`. The codes are listed in [docs/cli.md](docs/cli.md#problems-and-exit-codes). Human output shows the code after each message, and the summary counts errors and warnings separately.
 - `check --json` adds `code` and `severity` to each problem, and `errors` and `warnings` counts. Paths use `/` on every platform.
 - Warnings leave the exit code at 0. `--strict` makes them fail with exit 1.
@@ -49,6 +55,9 @@ First published on 20 December 2026 as [PixelQubed/crap](https://github.com/Pixe
 
 ### Added
 
+- `crap init [project] [--nested]` creates `crap/` with `config.json`, a short `README.md` and the five type folders, and prints its path. It refuses, with the new fatal code `store.exists`, when a store already covers the folder; `--nested` allows a separate store inside one, for example a package of a monorepo. `--json` is supported.
+- `crap --version` and `crap version` print the version from `package.json`.
+- The `store.nested` warning and the `store.exists` fatal code.
 - `crap new --by human|agent` sets `proposed_by` on a decision, and `crap new --classification <name>` chooses a configured classification.
 - `crap new` warns on Windows when a record's path is longer than 259 characters.
 - The `store.temporary` warning reports a temporary file left by an interrupted `crap new`.

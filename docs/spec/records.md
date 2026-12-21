@@ -17,7 +17,7 @@ crap/
 
 A record's file may also be named by its identifier alone, such as `EV-<key>.md`.
 
-Folders without records MAY be omitted.
+Folders without records MAY be omitted. A store is a folder named `crap` that holds `config.json` or any of the type folders. Tools find it from a subfolder by looking upwards, to the repository root. See [finding the store](../cli.md#finding-the-store).
 
 ## Identifiers
 

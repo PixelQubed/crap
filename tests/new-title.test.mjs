@@ -299,7 +299,7 @@ test('a record path over 259 characters on Windows gives a warning and is still 
   const store = makeStore();
   try {
     const project = path.join(store.root, ...Array.from({ length: 4 }, (_, i) => `${i}${'p'.repeat(49)}`));
-    fs.mkdirSync(path.join(project, 'crap'), { recursive: true });
+    fs.mkdirSync(path.join(project, 'crap', 'decisions'), { recursive: true });
     const r = runCrap(['new', 'crap', 'A decision with a long enough title to need a long slug', project], { cwd: store.root });
     assert.equal(r.status, 0, r.stderr);
     assert.match(r.stderr, /^crap: warning: the new record's path is \d+ characters long/);
