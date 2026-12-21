@@ -101,14 +101,14 @@ Human output shows each problem as `<file>[:<line>]  [warning: ]<message> [<code
 | `ref.ambiguous` | error | A reference names an ID that more than one record has |
 | `ref.type` | error | A reference names a record of the wrong type |
 | `authority.missing` | error | An accepted or rejected decision names no authority record |
-| `authority.revoked` | error | A decision's authority record was revoked as void (`revocation: void`), without a `revoked_by` that dates the revocation, or on or before the date the authority was given, and no other active SIGH record decides the decision again |
-| `authority.superseded` | error | A decision's authority record was superseded on or before the date the authority was given, or on a date that is not known, and no other active SIGH record decides the decision again. A warning in a store of format 0. |
-| `authority.ended` | warning | A decision's authority record was superseded or revoked after the authority was given. The decision stands; new decisions cite the authority in force. |
+| `authority.revoked` | error | A decision's authority record was revoked as void (`revocation: void`); or without a `revoked_by`, or by a record whose date is not known, so the date of the revocation is not known; or on or before the later of its own date and the decision's date, or when either of those is not known. Not reported when another active SIGH record decided the decision again after the revocation. |
+| `authority.superseded` | error | A decision's authority record was superseded on or before the later of its own date and the decision's date, or when a date is not known, and no other active SIGH record decided the decision again after it. A warning in a store of format 0. |
+| `authority.ended` | warning | A decision's authority record was superseded or revoked after both its own date and the decision's date. The decision stands; new decisions cite the authority in force. |
 | `authority.kind` | error | The authority record's kind cannot decide, or cannot be cited by a proposed decision, which may cite an `objective`, `constraint`, `delegation` or `review` |
 | `authority.polarity` | error | An accepted decision names a `rejection`, or a rejected decision an `acceptance` |
 | `authority.placement` | error | A record that is not a decision has an `authority` field |
 | `binding.missing` | error | A decision's authority record does not name it in `decides`. A delegation need not. A warning in a store of format 0. |
-| `binding.digest` | error | The digest in an active acceptance, rejection or review does not match the decision's current Decision section, or the decision has no single Decision section. Reported on the decision, with both digests. A warning in a store of format 0. |
+| `binding.digest` | error | The digest in an active acceptance, rejection or review, or in a decision's own authority after it was superseded or revoked, does not match the decision's current Decision section; or the decision has no Decision section, an empty one, or another heading that reads as one. Reported on the decision, with both digests. A warning in a store of format 0. |
 | `binding.form` | error | `decides` on a record that is not a SIGH record, or on an `objective` or `constraint`; an acceptance or rejection entry without a digest, or the entry of a review that accepted or rejected the decision; a digest on a `decision`, `override` or `delegation`; or the same decision named twice. A warning in a store of format 0. |
 | `binding.target` | error | A `decides` entry names a record that is not a decision. A warning in a store of format 0. |
 | `declassification.self` | error | A record names itself in `declassified_by` |
@@ -141,7 +141,6 @@ Human output shows each problem as `<file>[:<line>]  [warning: ]<message> [<code
 | `store.exists` | fatal | `crap init` was run where a store already exists, inside a store's folder or in a folder that a store covers (without `--nested`), or `crap/` is not a folder |
 | `config.invalid` | fatal | `crap/config.json` is not valid JSON, or has values of the wrong type, such as a `format` that is not a whole number of 0 or more, a `public` that is not `true` or `false`, or a public store with no publishable classification |
 | `config.format` | fatal | `crap/config.json` states a store format newer than this tool reads. The message is `this store uses format <n>; upgrade CRAP to read it`. See [store format](#store-format). |
-| `runtime.unsupported` | fatal | `crap accept` cannot run without the ability to write files: Node.js has no permission model, or the process was given write access |
 | `internal` | fatal | An unexpected failure |
 
 Reference fields are `refs`, `evidence`, `derived_from`, `supersedes`, `superseded_by`, `promoted_to`, `declassified_by`, `authority` (except `none`), `decides` (the ID before any `@`) and `revoked_by`. Only these count as references in `check` and `inspect`.
@@ -154,9 +153,9 @@ An acceptance is the human's act, recorded in their own words in a SIGH record. 
 decides: [CRAP-0007@sha256:a7dade784740fb571edca74c9ce4a3e78a37e06dcccb22c3185a896d041e511d]
 ```
 
-on stdout, and on stderr a reminder that the line goes in the SIGH acceptance, rejection or review that quotes the human, and that a `decision`, `override` or `delegation` names the decision by its ID alone. With `--json` it prints `{ "id", "digest", "decides", "line", "note" }` and nothing on stderr. The digest is the one `check` computes ([the decision digest](spec/sigh.md#the-decision-digest)). A record that is not a decision, or a decision without exactly one `## Decision` section, stops it with a `usage` error and exit 2.
+on stdout, and on stderr a reminder that the line goes in the SIGH acceptance, rejection or review that quotes the human, and that a `decision`, `override` or `delegation` names the decision by its ID alone. With `--json` it prints `{ "id", "digest", "decides", "line", "note" }` and nothing on stderr. The digest is the one `check` computes ([the decision digest](spec/sigh.md#the-decision-digest)). A record that is not a decision, or a decision without one `## Decision` section with text, or with another heading that reads as one, stops it with a `usage` error and exit 2.
 
-`accept` never writes a file, and cannot. It runs under Node.js's permission model with read access only: started without it, it runs itself again in a child process with `--permission --allow-fs-read=*` (`--experimental-permission` on Node.js 22 before 22.13), without `NODE_OPTIONS`, and takes the child's exit code. Started with write access, or on a Node.js without a permission model, it stops with `runtime.unsupported` and exit 2. It does not change the decision's status or `authority`; the person who records the acceptance does.
+`accept` never writes a file. It reads the store through the same loader as `check`, and prints through `lib/accept.mjs`; neither, nor any module they import, calls a function that writes, and a test checks that. It does not change the decision's status or `authority`; the person who records the acceptance does.
 
 After a change to an accepted Decision section, `check` reports `binding.digest` with the accepted digest and the current one. Either restore the text, or have the human decide the new text: a new SIGH record, with the line `accept` prints for the new text, that supersedes the first, and an entry in the decision's Revisions section. `authority` keeps naming the first record.
 
