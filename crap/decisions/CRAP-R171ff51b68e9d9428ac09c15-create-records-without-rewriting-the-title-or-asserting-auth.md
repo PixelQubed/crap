@@ -21,7 +21,7 @@ The templates also asserted facts nobody had stated: every new decision said an 
 
 ## Human contribution
 
-On 20 December 2026 the maintainer asked for a plan to fix the findings of a review of the tool, and later to start this part of it. Asked "New records currently default to `proposed_by: [agent]` and `origin: observed`, asserting authorship and an observation nobody stated. What should `crap new` write by default?", the maintainer chose "Neutral, optional --by".
+On 20 December 2026 the maintainer asked for a plan to fix the findings of a review of the tool, and later to start this part of it. Asked "New records currently default to `proposed_by: [agent]` and `origin: observed`, asserting authorship and an observation nobody stated. What should `crap new` write by default?", the maintainer chose "Neutral, optional --by", the option the agents had recommended.
 
 ## Agent contribution
 
@@ -41,13 +41,13 @@ None recorded.
 
 ## Evidence
 
-No EV record. Observed by the implementing agent and not yet checked by a human: the tests cover titles with replacement patterns, placeholders, quotes, brackets, colons, commas, `#`, Chinese, Japanese and emoji; refused titles with line breaks, NUL, escape sequences, bidirectional controls and wrong lengths; a carriage return that tries to add `declassified_by`; seeded random titles and front-matter values that must be refused or read back exactly; the defaults, `--by` and `--classification`; `inspect` output that reads back as the same values; and temporary files.
+No EV record. Observed by the implementing agent and not yet checked by a human: the tests cover titles with replacement patterns, placeholders, quotes, brackets, colons, commas, `#`, Chinese, Japanese and emoji; refused titles with line breaks, NUL, escape sequences, bidirectional controls and wrong lengths; a carriage return that tries to add `declassified_by`; seeded random titles and front-matter values that must be refused or read back exactly; the defaults, `--by` and `--classification`; option parsing; `inspect` output that reads back as the same values; and temporary files.
 
 ## Decision
 
-`crap new` substitutes the template's placeholders in one pass, inserting the title as it is. It refuses, with exit 2 and before writing anything, a title that is empty, outside 3 to 120 code points, or contains control characters, line or paragraph separators, bidirectional controls or a relative Markdown link. It writes the front matter through the formatter that `inspect` uses, which quotes a value whenever the parser would otherwise read it differently. It reads the rendered record back and checks it against the rules that apply to one record before writing it, through a temporary file linked into place. A title with no ASCII letters or digits gives `<id>.md`.
+`crap new` substitutes the template's placeholders in one pass, inserting the title as it is. It refuses, with exit 2 and before writing anything, a title that is empty, outside 3 to 120 code points, starts or ends with white space, or contains control characters, line or paragraph separators, invisible format characters other than the zero-width joiner, or a relative Markdown link. It writes the front matter through the formatter that `inspect` uses, which quotes a value whenever the parser would otherwise read it differently. It reads the rendered record back and checks it against the rules that apply to one record before writing it, through a temporary file linked into place. A title with no ASCII letters or digits gives `<id>.md`.
 
-New decisions have `proposed_by: []`, and new proposals and evidence have `origin: unknown`. `--by human` or `--by agent` sets `proposed_by` on a decision. `--classification` chooses the classification; without it, `project` is used only if the store lists it. Human output escapes control and bidirectional characters. The details are in [the CLI design](../../docs/cli.md#creating-records).
+New decisions have `proposed_by: []`, and new proposals and evidence have `origin: unknown`. `--by human` or `--by agent` sets `proposed_by` on a decision. `--classification` chooses the classification; without it, `project` is used only if the store lists it. Each command accepts only its own options, written `--name value` or `--name=value`, and refuses anything else, so a misspelt option cannot change the classification or the project. Output escapes control and format characters. The details are in [the CLI design](../../docs/cli.md#creating-records).
 
 ## Consequences
 
