@@ -49,13 +49,15 @@ crap check                                      # validate records, references a
 
 New records are classified `project`, which is not publishable, so they are named `<id>.md`, without the title, until you pass `--classification public`. If your repository is public, set `"public": true` in `crap/config.json`: `crap check` then refuses records that may not be published, and `crap new` defaults to `public`. See [public stores](docs/spec/governance.md#public-stores).
 
-`crap new` makes a draft: a decision starts `proposed`, and nothing makes it accepted by itself. Acceptance needs a SIGH record that quotes the human's own words, which the decision names in `authority:` when its status becomes `accepted`. Create one with `crap new sigh "Owner accepts the cache design"`, write what was actually said, and `crap check` will tell you if the two do not agree. Never record an approval that did not happen.
+`crap new` makes a draft: a decision starts `proposed`, and nothing makes it accepted by itself. Acceptance needs a SIGH record that quotes the human's own words, which the decision names in `authority:` when its status becomes `accepted`. Create one with `crap new sigh "Owner accepts the cache design"`, change its `kind: objective` to `kind: acceptance` (or `rejection`), write what was actually said, and add the `decides:` line that `crap accept <id>` prints, which binds the acceptance to the decision's current text. `crap check` will tell you if the two do not agree, or if the decision's text changes later. Never record an approval that did not happen.
 
 From any subfolder, `crap` finds your project's store by looking upwards, as far as the repository root (or the file-system root, outside a repository). Only `crap init` creates one. More: `crap list piss` shows open questions at a glance, and `crap inspect <id>` shows one record and what refers to it. See the [command reference](docs/cli.md).
 
 Records live in a project's `crap/` folder as Markdown with a small front-matter block. They are meant to be read by people first, then by tools and agents. See the [specification](docs/spec/README.md), the [methodology](docs/methodology.md) and the [example project](examples/hypothetical-project/crap/README.md).
 
 **Working on parallel branches?** Each `crap new` allocates its own random ID offline. Existing numeric IDs remain valid. Upgrade every writer and checker before using the new format. [Parallel work and recovery](docs/cli.md#parallel-work-and-recovery)
+
+**Reviewing a pull request?** `crap check --links --all --since origin/main` compares the records with the base branch: a record removed, a status moved back, an accepted decision's text changed after the fact, a reused ID and a widened `publishable` are reported, and the decisions the change accepts are listed with their digests. A removed record is only a warning, which does not fail the check, so read the warnings. [Checking history](docs/cli.md#checking-history)
 
 ## Status
 

@@ -7,6 +7,7 @@ date: 2026-03-09
 classification: public
 kind: acceptance
 by: maintainer
+decides: [CRAP-0001@sha256:7737aaec6519c18c656678f5b0273af563c5045f9d4b1baf48dcacb7e36385b0]
 refs: [CRAP-0001]
 ---
 

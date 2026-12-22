@@ -7,6 +7,7 @@ date: 2026-12-20
 classification: public
 kind: decision
 by: owner
+decides: [CRAP-0011]
 refs: [CRAP-0011]
 ---
 

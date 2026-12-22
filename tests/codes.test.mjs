@@ -4,11 +4,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { checkRecords, CODES } from '../lib/records.mjs';
-import { makeStore } from './helpers.mjs';
+import { makeStore, decidesEntry } from './helpers.mjs';
 
 const acceptance = (extra = {}) => ({ id: 'SIGH-0101', kind: 'acceptance', ...extra });
 const accepted = { id: 'CRAP-0101', status: 'accepted', authority: 'SIGH-0101' };
 
+// A store of format 1, where the binding and review rules are errors, not warnings.
+const F1 = { format: 1 };
 // A store that declares itself public.
 const PUBLIC = { format: 1, classifications: ['public', 'project', 'confidential'], publishable: ['public'], public: true };
 
@@ -16,6 +18,7 @@ const PUBLIC = { format: 1, classifications: ['public', 'project', 'confidential
 const CASES = [
   ['parse.frontmatter', [{ id: 'EV-0101', raw: 'no front matter\n' }], /a record must start with/],
   ['schema.invalid', [{ id: 'EV-0101', colour: 'brown' }], /colour is not a recognised field/],
+  ['frontmatter.legacy', [{ id: 'EV-0101', title: "'Single quotes'" }], /single quotes are not part of CRAP front matter/, 1, F1],
   ['id.duplicate', [{ id: 'EV-0101', title: 'One' }, { id: 'EV-0101', title: 'Two' }], /duplicate id EV-0101/],
   ['id.folder', [{ id: 'CRAP-0101', type: 'decision', file: 'piss/CRAP-0101-x.md' }], /CRAP-0101 belongs in decisions\//, 2],
   ['id.folder', [{ id: 'EV-0101', type: 'proposal', file: 'evidence/EV-0101-x.md' }], /type "proposal" does not match its folder/],
@@ -31,7 +34,12 @@ const CASES = [
   ['authority.kind', [accepted, acceptance({ kind: 'objective' })], /SIGH-0101 is a objective; only/],
   ['authority.kind', [{ id: 'CRAP-0101', authority: 'SIGH-0101' }, acceptance()], /a proposed decision can cite only/],
   ['authority.polarity', [accepted, acceptance({ kind: 'rejection' })], /SIGH-0101 is a rejection, which cannot make a decision accepted/],
-  ['authority.placement', [{ id: 'EV-0101', authority: 'SIGH-0101' }, acceptance()], /"authority:" applies only to decisions, not to evidence records/],
+  ['schema.invalid', [{ id: 'EV-0101', authority: 'SIGH-0101' }, acceptance()], /authority is not a field of evidence records/],
+  ['authority.superseded', [accepted, acceptance({ status: 'superseded', superseded_by: 'SIGH-0102', decides: [decidesEntry('CRAP-0101')] }), { id: 'SIGH-0102', kind: 'decision', supersedes: ['SIGH-0101'] }], /SIGH-0101 was superseded by SIGH-0102 on 2026-12-20, and the later of its date and this decision's, 2026-12-20, is not before it/, 1, F1],
+  ['binding.missing', [accepted, acceptance()], /authority: SIGH-0101 does not name CRAP-0101 in "decides:"/, 1, F1],
+  ['binding.digest', [accepted, acceptance({ decides: [`CRAP-0101@sha256:${'0'.repeat(64)}`] })], /SIGH-0101 accepted this decision's Decision section with digest sha256:0{64}, but the section now has sha256:[0-9a-f]{64}/, 1, F1],
+  ['binding.form', [accepted, acceptance({ decides: ['CRAP-0101'] })], /decides: CRAP-0101 needs the digest of the Decision section it accepted/, 1, F1],
+  ['binding.target', [{ id: 'PISS-0101' }, acceptance({ kind: 'decision', decides: ['PISS-0101'] })], /decides: PISS-0101 is a proposal record, not a decision/, 1, F1],
   ['declassification.self', [{ id: 'SIGH-0101', kind: 'acceptance', declassified_by: 'SIGH-0101' }], /a record cannot declassify itself/],
   ['declassification.revoked', [{ id: 'EV-0101', declassified_by: 'SIGH-0101' }, acceptance({ status: 'revoked' })], /declassified_by: SIGH-0101 was revoked/],
   ['declassification.kind', [{ id: 'EV-0101', declassified_by: 'SIGH-0101' }, acceptance({ kind: 'constraint' })], /SIGH-0101 is a constraint; only .* can declassify/],
@@ -72,8 +80,9 @@ for (const [code, records, message, count = 1, config] of CASES) {
 }
 
 test('every error code that checking records can produce has a case above', () => {
-  // Codes produced elsewhere: links (checkLinks), unreadable files (tests/cli-consistency.test.mjs) and warnings (tests/store.test.mjs, tests/declassification.test.mjs, tests/evidence.test.mjs).
-  const elsewhere = new Set(['link.missing', 'link.anchor', 'link.malformed', 'file.unreadable']);
+  // Codes produced elsewhere: links (checkLinks), unreadable files (tests/cli-consistency.test.mjs), warnings (tests/store.test.mjs, tests/declassification.test.mjs, tests/evidence.test.mjs)
+  // and the history codes of "check --since", which compare two revisions of a store (tests/history.test.mjs).
+  const elsewhere = new Set(['link.missing', 'link.anchor', 'link.malformed', 'file.unreadable', ...Object.keys(CODES).filter((c) => c.startsWith('history.'))]);
   const expected = Object.entries(CODES).filter(([c, s]) => s === 'error' && !elsewhere.has(c)).map(([c]) => c).sort();
   assert.deepEqual([...new Set(CASES.map(([c]) => c))].sort(), expected);
 });

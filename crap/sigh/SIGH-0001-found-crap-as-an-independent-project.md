@@ -7,6 +7,7 @@ date: 2026-12-20
 classification: public
 kind: decision
 by: owner
+decides: [CRAP-0001, CRAP-0006, CRAP-0007]
 ---
 
 # SIGH-0001: Found CRAP as an independent open-source project

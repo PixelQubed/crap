@@ -1,9 +1,9 @@
 ---
-id: {{id}}
+id: "{{id}}"
 type: decision
-title: {{title}}
+title: "{{title}}"
 status: proposed
-date: {{date}}
+date: "{{date}}"
 classification: project
 proposed_by: []
 authority: none

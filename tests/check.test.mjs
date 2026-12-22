@@ -9,6 +9,7 @@ import { checkRecords, packageRoot } from '../lib/records.mjs';
 import { parseRecord, FrontMatterError } from '../lib/frontmatter.mjs';
 import { checkLinks } from '../lib/links.mjs';
 import { assertSupported } from '../lib/schema.mjs';
+import { decidesEntry } from './helpers.mjs';
 
 const SECTIONS = {
   decisions: ['Problem', 'Human contribution', 'Agent contribution', 'Alternatives', 'Challenges', 'Evidence', 'Decision', 'Consequences', 'Revisions'],
@@ -51,7 +52,7 @@ test('an accepted decision without a human authority record fails', () => {
 });
 
 test('an accepted decision citing an active SIGH record passes, a revoked one fails', () => {
-  assert.deepEqual(problems(project({ 'decisions/CRAP-0001-a.md': decision('CRAP-0001', { status: 'accepted', authority: 'SIGH-0001' }), 'sigh/SIGH-0001-a.md': sigh('SIGH-0001') })), []);
+  assert.deepEqual(problems(project({ 'decisions/CRAP-0001-a.md': decision('CRAP-0001', { status: 'accepted', authority: 'SIGH-0001' }), 'sigh/SIGH-0001-a.md': sigh('SIGH-0001', { decides: [decidesEntry('CRAP-0001')] }) })), []);
   assert.match(problems(project({ 'decisions/CRAP-0001-a.md': decision('CRAP-0001', { status: 'accepted', authority: 'SIGH-0001' }), 'sigh/SIGH-0001-a.md': sigh('SIGH-0001', { status: 'revoked' }) })).join('\n'), /was revoked/);
 });
 
@@ -140,7 +141,9 @@ test('independent lanes merge identical titles without losing records or crossin
     const dir = path.join(root, name);
     await runAsync(process.execPath, [cli, 'init', dir]);
     const [d, a] = await Promise.all([create(dir, 'crap', 'Cache design'), create(dir, 'sigh', 'Accept cache')]);
-    fs.writeFileSync(a.file, fs.readFileSync(a.file, 'utf8').replace('kind: objective', 'kind: acceptance'));
+    // The acceptance names the decision, with the digest that "crap accept" prints for its Decision section.
+    const { stdout: decides } = await runAsync(process.execPath, [cli, 'accept', d.id, dir]);
+    fs.writeFileSync(a.file, fs.readFileSync(a.file, 'utf8').replace('kind: objective', 'kind: acceptance').replace(/^by: .*$/m, (by) => `${by}\n${decides.trim()}`));
     fs.writeFileSync(d.file, fs.readFileSync(d.file, 'utf8')
       .replace('status: proposed', 'status: accepted').replace('authority: none', 'authority: ' + a.id));
     assert.deepEqual(problems(path.join(dir, 'crap')), []);
@@ -176,7 +179,7 @@ test('legacy and random ids coexist across reference fields and retain type rest
   const d = 'CRAP-R0123456789abcdef01234567';
   const e = 'EV-Rabcdef0123456789abcdef01';
   const files = {
-    [`sigh/${a}-approval.md`]: sigh(a, { refs: ['CRAP-0001', d] }),
+    [`sigh/${a}-approval.md`]: sigh(a, { refs: ['CRAP-0001', d], decides: [decidesEntry(d)] }),
     [`evidence/${e}-test.md`]: ev(e),
     'decisions/CRAP-0001-old.md': decision('CRAP-0001', { status: 'superseded', superseded_by: d }),
     [`decisions/${d}-new.md`]: decision(d, { status: 'accepted', authority: a, supersedes: ['CRAP-0001'],

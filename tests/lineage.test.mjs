@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { checkRecords, search } from '../lib/records.mjs';
-import { makeStore } from './helpers.mjs';
+import { makeStore, decidesEntry } from './helpers.mjs';
 
 function check(records) {
   const store = makeStore({ records });
@@ -47,7 +47,7 @@ test('a proposed decision cannot retire an accepted one', () => {
   const owner = { id: 'SIGH-0101', kind: 'acceptance' };
   for (const status of ['proposed', 'rejected']) {
     const draft = { id: 'CRAP-0102', status, supersedes: ['CRAP-0101'], ...(status === 'rejected' ? { authority: 'SIGH-0102' } : {}) };
-    const records = [replaced('CRAP-0101', 'CRAP-0102'), draft, owner, { id: 'SIGH-0102', kind: 'rejection' }];
+    const records = [replaced('CRAP-0101', 'CRAP-0102'), draft, owner, { id: 'SIGH-0102', kind: 'rejection', decides: [decidesEntry('CRAP-0102')] }];
     assert.deepEqual(problems(records), [['lineage.successor', 'CRAP-0101']], status);
   }
 });
@@ -57,7 +57,7 @@ test('a valid chain passes', () => {
     { ...replaced('CRAP-0101', 'CRAP-0102'), authority: 'none' },
     replaced('CRAP-0102', 'CRAP-0103', ['CRAP-0101']),
     { id: 'CRAP-0103', status: 'accepted', authority: 'SIGH-0101', supersedes: ['CRAP-0102'] },
-    { id: 'SIGH-0101', kind: 'acceptance' },
+    { id: 'SIGH-0101', kind: 'acceptance', decides: [decidesEntry('CRAP-0103')] },
     replaced('EV-0101', 'EV-0102'),
     { id: 'EV-0102', supersedes: ['EV-0101'] },
     replaced('PISS-0101', 'PISS-0102'),

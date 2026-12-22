@@ -1,9 +1,9 @@
 ---
-id: {{id}}
+id: "{{id}}"
 type: proposal
-title: {{title}}
+title: "{{title}}"
 status: open
-date: {{date}}
+date: "{{date}}"
 classification: project
 origin: unknown
 verification: unverified

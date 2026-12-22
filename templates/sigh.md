@@ -1,9 +1,9 @@
 ---
-id: {{id}}
+id: "{{id}}"
 type: authority
-title: {{title}}
+title: "{{title}}"
 status: active
-date: {{date}}
+date: "{{date}}"
 classification: project
 kind: objective
 by: owner

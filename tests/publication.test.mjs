@@ -286,18 +286,22 @@ test('"public" must be true or false, and a public store needs a publishable cla
   }
 });
 
+// The redaction check takes a fence that is never closed for text, so that it misses no marker. The section check takes it
+// to run to the end of the body, as the Decision digest does, so the sections after it are missing.
+const HIDDEN = ['section.missing', 'section.missing'];
+
 test('an unclosed fence is not code, so the markers after it are reported', () => {
   const store = makeStore({ config: PUBLIC, records: [{ id: 'EV-0101', sections: { Claim: 'Example:\n\n```\n<!-- crap:redact -->secret<!-- /crap:redact -->' } }] });
   try {
-    assert.deepEqual(codesOf(runCrap(['check', '--json'], { cwd: store.root })), ['publication.redaction']);
+    assert.deepEqual(codesOf(runCrap(['check', '--json'], { cwd: store.root })), ['publication.redaction', ...HIDDEN]);
   } finally { store.cleanup(); }
 });
 
 test('a fence inside an HTML comment does not hide a later marker', () => {
-  for (const claim of ['<!-- note\n```\n-->\n\n<!-- crap:redact -->\nsecret', '<!-- note\n```\n-->\n<!-- crap:redact -->\nsecret\n```']) {
+  for (const [claim, sections] of [['<!-- note\n```\n-->\n\n<!-- crap:redact -->\nsecret', HIDDEN], ['<!-- note\n```\n-->\n<!-- crap:redact -->\nsecret\n```', []]]) {
     const store = makeStore({ config: PUBLIC, records: [{ id: 'EV-0101', sections: { Claim: claim } }] });
     try {
-      assert.deepEqual(codesOf(runCrap(['check', '--json'], { cwd: store.root })), ['publication.redaction'], claim);
+      assert.deepEqual(codesOf(runCrap(['check', '--json'], { cwd: store.root })), ['publication.redaction', ...sections], claim);
     } finally { store.cleanup(); }
   }
 });

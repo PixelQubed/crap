@@ -6,6 +6,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { TYPES, DEFAULT_CONFIG } from '../lib/records.mjs';
+import { digestOf, normaliseSection } from '../lib/binding.mjs';
 
 const cliPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../bin/crap.mjs');
 
@@ -70,6 +71,12 @@ export function renderRecord(spec) {
   const text = body ?? [`# ${data.id}: ${data.title}`, ...t.sections.map((s) => `## ${s}\n\n${sections[s] ?? 'Text.'}`)].join('\n\n');
   return { relFile, text: `---\n${front.join('\n')}\n---\n\n${text.replace(/\n*$/, '\n')}` };
 }
+
+/**
+ * The "decides:" entry of an acceptance or rejection for the decision `id` whose Decision section holds `text`.
+ * renderRecord() writes "Text." in every section it is not given.
+ */
+export const decidesEntry = (id, text = 'Text.') => `${id}@${digestOf(normaliseSection(text))}`;
 
 /** Write one record (see renderRecord) into an existing crap/ folder. Returns its path. */
 export function writeRecord(crapDir, spec) {

@@ -7,6 +7,7 @@ date: 2026-12-20
 classification: public
 kind: decision
 by: owner
+decides: [CRAP-0002]
 ---
 
 # SIGH-0003: Make progressive disclosure a core feature

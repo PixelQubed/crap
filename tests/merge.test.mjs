@@ -2,16 +2,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { checkRecords } from '../lib/records.mjs';
-import { makeStore, writeRecord, gitFixture, runCrap } from './helpers.mjs';
+import { makeStore, writeRecord, gitFixture, runCrap, decidesEntry } from './helpers.mjs';
 
 const codes = (crapDir) => checkRecords(crapDir).problems.map((p) => [p.code, p.id]);
 
 /**
  * Commit `base`, then write `ours` on main and `theirs` on another branch, checking that each tip passes,
  * and merge the branch into main with a two-parent merge commit. Returns the problems on the merged tree.
+ * `config` is written to crap/config.json (default: the default configuration, format 0).
  */
-function mergeCase({ base, ours, theirs }) {
-  const store = makeStore({ records: base });
+function mergeCase({ base, ours, theirs, config }) {
+  const store = makeStore({ records: base, config });
   try {
     const git = gitFixture(store.root);
     assert.equal(git.commit('base').status, 0);
@@ -62,10 +63,36 @@ test('replacement: each branch supersedes one record by the other, and the merge
 });
 
 test('authority (control): one branch accepts a decision, the other revokes its authority', () => {
-  const sigh = { id: 'SIGH-0101', kind: 'acceptance' };
+  const sigh = { id: 'SIGH-0101', kind: 'acceptance', decides: [decidesEntry('CRAP-0101')] };
   assert.deepEqual(mergeCase({
     base: [{ id: 'CRAP-0101' }, sigh],
     ours: [{ id: 'CRAP-0101', status: 'accepted', authority: 'SIGH-0101' }],
     theirs: [{ ...sigh, status: 'revoked' }],
   }), [['authority.revoked', 'CRAP-0101']]);
+});
+
+// Approval binding. Each branch passes on its own and Git merges them without a conflict, because one branch edits the
+// front matter and the other the Decision section. The merged tree holds an accepted decision whose text was never accepted.
+
+test('binding: one branch accepts text V1, the other rewrites the Decision section to V2', () => {
+  const V1 = 'Use SQLite on the local disk.';
+  const V2 = 'Use a hosted multi-tenant database operated by a third party.';
+  const draft = { id: 'CRAP-0101', title: 'Choose the database', sections: { Decision: V1 } };
+  assert.deepEqual(mergeCase({
+    config: { format: 1 },
+    base: [draft],
+    ours: [{ ...draft, status: 'accepted', authority: 'SIGH-0101' }, { id: 'SIGH-0101', kind: 'acceptance', decides: [decidesEntry('CRAP-0101', V1)] }],
+    theirs: [{ ...draft, sections: { Decision: V2 } }],
+  }), [['binding.digest', 'CRAP-0101']]);
+});
+
+test('binding: one branch accepts a 7-day retention, the other changes it to 365 days; the acceptance names the right ID', () => {
+  const text = (days) => `Keep audit logs for ${days} days, then delete them.`;
+  const draft = { id: 'CRAP-0101', title: 'Set the log retention', sections: { Decision: text(7) } };
+  assert.deepEqual(mergeCase({
+    config: { format: 1 },
+    base: [draft],
+    ours: [{ ...draft, status: 'accepted', authority: 'SIGH-0101' }, { id: 'SIGH-0101', kind: 'acceptance', refs: ['CRAP-0101'], decides: [decidesEntry('CRAP-0101', text(7))] }],
+    theirs: [{ ...draft, sections: { Decision: text(365) } }],
+  }), [['binding.digest', 'CRAP-0101']]);
 });
