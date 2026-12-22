@@ -381,7 +381,7 @@ test('history.unavailable: a shallow clone that lacks the revision says to fetch
 
 test('every history code has a severity, and the unavailable code is fatal', () => {
   assert.deepEqual(Object.entries(CODES).filter(([c]) => c.startsWith('history.')), [
-    ['history.removed', 'warning'], ['history.store', 'warning'], ['history.frozen', 'error'], ['history.status', 'error'], ['history.decided', 'error'], ['history.digest', 'error'],
+    ['history.removed', 'warning'], ['history.unreadable', 'warning'], ['history.store', 'warning'], ['history.frozen', 'error'], ['history.status', 'error'], ['history.decided', 'error'], ['history.digest', 'error'],
     ['history.authority', 'error'], ['history.reused', 'error'], ['history.publishable', 'warning'], ['history.accepted', 'info'], ['history.unavailable', 'fatal'],
   ]);
 });

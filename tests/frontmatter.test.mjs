@@ -8,7 +8,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { parseRecord, formatFrontMatter, formatScalar, formatList, FrontMatterError } from '../lib/frontmatter.mjs';
+import { parseRecord, parseAsEarlier, formatFrontMatter, formatScalar, formatList, FrontMatterError } from '../lib/frontmatter.mjs';
+import { digestOf, normaliseSection } from '../lib/binding.mjs';
 import { checkRecords, DEFAULT_CONFIG, packageRoot } from '../lib/records.mjs';
 import { assertSupported, isCalendarDate } from '../lib/schema.mjs';
 import { prepareRecord } from '../lib/writer.mjs';
@@ -70,11 +71,11 @@ test('each construct of the looser form is read as earlier versions read it, and
     [['title: x', '   # indented comment'], { title: 'x' }, [3], /"#" comment line/],
     [['title: x', '', 'status: y'], { title: 'x', status: 'y' }, [3], /blank line/],
     [['title:  two spaces'], { title: 'two spaces' }, [2], /followed by one space .* Write the line as: title: two spaces/],
-    [['title: trailing '], { title: 'trailing' }, [2], /starts or ends with a space/],
+    [['title: trailing '], { title: 'trailing' }, [2], /starts or ends with white space/],
     [['title:\tx'], { title: 'x' }, [2], /followed by one space/],
     [['title: a\tb'], { title: 'a\tb' }, [2], /a tab cannot be in front matter.*cannot be written/],
     [['refs: [a,b]'], { refs: ['a', 'b'] }, [2], /separated by ", "/],
-    [['refs: [ a ]'], { refs: ['a'] }, [2], /starts or ends with a space/],
+    [['refs: [ a ]'], { refs: ['a'] }, [2], /starts or ends with white space/],
     [['refs: [a, ]'], { refs: ['a'] }, [2], /separated by ", "/],
     [['refs: [""]'], { refs: [] }, [2], /cannot be empty/],
     [['refs: [a"b, c"]'], { refs: ['a"b, c"'] }, [2], /must be in double quotes/],
@@ -319,5 +320,213 @@ test('rewriting a SIGH record\'s legacy front matter in the grammar is no change
     const r = spawnSync(process.execPath, [cli, 'check', '--since', 'base', '--json', '--strict'], { cwd: store.root, env, encoding: 'utf8' });
     assert.equal(r.status, 0, r.stdout + r.stderr);
     assert.deepEqual(JSON.parse(r.stdout).problems, []);
+  } finally { store.cleanup(); }
+});
+
+// --- Corrections after review ---
+
+// The parser of the versions before this grammar, kept as a fixture (see its first lines).
+const before = await import('./fixtures/frontmatter-before-grammar.mjs');
+/** What the parser before the grammar reads, or null when it cannot. */
+const readBefore = (text) => { try { return before.parseRecord(text); } catch { return null; } };
+/** What this parser reads, or null when it cannot. */
+const readNow = (text) => { try { return parseRecord(text); } catch { return null; } };
+
+// Pieces for the comparison: what YAML, the grammar or JavaScript's trim() give a meaning, including spaces that are not
+// U+0020, which the earlier versions removed from the ends of a value. No backslash: its meaning changed (below).
+const OLD_PIECES = ['a', 'Z', '7', ' ', ' ', '  ', '"', "'", "''", ':', ': ', '#', ' #', '[', ']', '{', '}', ',', ', ', '-', '- ', '?', '|', '>',
+  '*', '&', '!', '%', '@', '`', '\t', '\u00a0', '\u3000', '\u2000', '\u2005', '\u200a', '\u202f', '\u205f', '\u1680', '\u0085', '\ufeff',
+  '\u000b', '\u000c', '\u0000', '\u2028', '日本', '😀', '\u200d', 'k:'];
+
+test('differential: each line reads as the same value in this parser and the parser before the grammar', () => {
+  const next = random(71);
+  const pieces = (max) => Array.from({ length: Math.floor(next() * max) }, () => OLD_PIECES[Math.floor(next() * OLD_PIECES.length)]).join('');
+  let both = 0, legacy = 0;
+  for (let i = 0; i < 20000; i++) {
+    const x = pieces(8), y = pieces(5);
+    const front = [`k: ${x}`, `k:\n  - ${x}\n${pieces(3)}- ${y}`, `k: [${x}, ${y}]`, x, `k:${x}`][Math.floor(next() * 5)];
+    // The delimiters are compared below.
+    if (front.split('\n').some((l) => l.startsWith('---'))) continue;
+    const text = `---\n${front}\n---\nbody\n`;
+    const old = readBefore(text), now = readNow(text);
+    if (!old) { assert.equal(now, null, `read now but not before: ${JSON.stringify(text)}`); continue; }
+    assert.ok(now, `read before but not now: ${JSON.stringify(text)}`);
+    assert.deepEqual(now.data, old.data, JSON.stringify(text));
+    assert.equal(now.body, old.body);
+    both++;
+    if (now.legacy.length) legacy++;
+  }
+  assert.ok(both > 5000 && legacy > 2000 && both - legacy > 100, `${both} read by both, ${legacy} of them legacy`);
+});
+
+test('differential: spaces other than U+0020 at the ends of a value keep their earlier meaning, and are reported', () => {
+  for (const sp of ['\u00a0', '\u3000', '\u2000', '\u2001', '\u2002', '\u2003', '\u2004', '\u2005', '\u2006', '\u2007', '\u2008', '\u2009', '\u200a', '\u202f', '\u205f', '\u1680']) {
+    for (const lines of [[`title: x${sp}`], [`title: ${sp}x`], [`title:${sp}x`], ['refs:', `  - x${sp}`], [`refs: [x${sp}, y]`]]) {
+      const text = doc(...lines);
+      const old = readBefore(text), now = parseRecord(text);
+      assert.deepEqual(now.data, old.data, JSON.stringify(lines));
+      assert.equal(now.legacy.length, 1, JSON.stringify(lines));
+    }
+    // In double quotes, the space is part of the value, in both.
+    assert.deepEqual(read(`title: "x${sp}"`).data, readBefore(doc(`title: "x${sp}"`)).data);
+    assert.equal(formatScalar(`x${sp}`), `"x${sp}"`);
+  }
+});
+
+test('differential: a backslash in double quotes is an escape now, where earlier versions kept it, as the specification says', () => {
+  const cases = [['"a\\"b"', 'a\\"b', 'a"b'], ['"a\\\\b"', 'a\\\\b', 'a\\b'], ['"\\\\"', '\\\\', '\\']];
+  for (const [value, then, now] of cases) {
+    assert.equal(readBefore(doc(`title: ${value}`)).data.title, then, value);
+    const r = read(`title: ${value}`);
+    assert.equal(r.data.title, now, value);
+    assert.deepEqual(r.legacy, [], value);
+  }
+  // A backslash before anything else is not an escape, and keeps its earlier meaning, reported.
+  assert.deepEqual(read('title: "C:\\temp"').data, readBefore(doc('title: "C:\\temp"')).data);
+  // Earlier writers never wrote one: they quoted a value with a quote or a backslash in single quotes.
+  assert.equal(before.formatFrontMatter({ title: '#a "b" \\ c' }), "---\ntitle: '#a \"b\" \\ c'\n---");
+  assert.equal(before.formatFrontMatter({ title: '#a \\ c' }), "---\ntitle: '#a \\ c'\n---");
+});
+
+test('parseAsEarlier reads a whole record as the parser before the grammar did, delimiters included', () => {
+  const docs = [
+    '---\nid: x\n--- \n\n# Body\n', '---\nid: x\n----\nbody\n', '---\nid: x\n---x\nbody', '---\nid: x\n---\n',
+    "\ufeff---\r\ntitle: 'It''s'\r\n# c\r\n\r\nrefs: [a,b]\r\n---\r\nbody\r\n", '---\ntitle: a\n', 'no front matter', '--- \nid: x\n---\n',
+    '---\nrefs:\n  - a\n  - b\nx: [y\n---\n',
+  ];
+  for (const text of docs) {
+    const old = readBefore(text);
+    let got = null;
+    try { got = parseAsEarlier(text); } catch (e) { assert.ok(e instanceof FrontMatterError); }
+    assert.deepEqual(got, old, JSON.stringify(text));
+  }
+});
+
+test('a lone CR, a byte order mark and a legacy line together', () => {
+  const r = parseRecord("\ufeff---\rid: x\rtitle: 'Quoted'\r---\r\r# Body\r");
+  assert.deepEqual(r.data, { id: 'x', title: 'Quoted' });
+  assert.deepEqual(r.legacy.map((l) => l.line), [3]);
+  assert.equal(r.body, '\n# Body\n');
+  assert.equal(r.bodyLine, 5);
+});
+
+test('the hint for an empty legacy list item is to remove the line, which is in the grammar', () => {
+  const r = read('refs:', '  - ""', '  - a');
+  assert.deepEqual(r.data, { refs: ['', 'a'] });
+  assert.match(r.legacy[0].message, /cannot be empty; .*Remove the line, since a list item cannot be empty$/);
+});
+
+test('a field outside its type is reported as that, before what is wrong with its value', () => {
+  const store = makeStore({ records: [{ id: 'EV-0101', authority: '5' }, { id: 'EV-0102', kind: 'nonsense', date: '2026-02-30' }] });
+  try {
+    assert.deepEqual(checkRecords(store.crapDir).problems.filter((p) => p.code === 'schema.invalid').map((p) => [p.id, p.message]), [
+      ['EV-0101', 'authority is not a field of evidence records'],
+      ['EV-0102', 'date "2026-02-30" is not a date in the calendar, as YYYY-MM-DD'],
+      ['EV-0102', 'kind is not a field of evidence records'],
+    ]);
+  } finally { store.cleanup(); }
+});
+
+test('a title with U+FFFE or U+FFFF is a usage error, as is any value the front matter cannot hold', () => {
+  for (const c of ['\ufffe', '\uffff']) assert.match(titleProblem(`abc${c}`), /a non-character \(\\uff/);
+  const store = makeStore();
+  try {
+    const r = spawnSync(process.execPath, [cli, 'new', 'crap', 'abc\uffff', '--json'], { cwd: store.root, encoding: 'utf8' });
+    assert.equal(r.status, 2, r.stdout + r.stderr);
+    assert.equal(JSON.parse(r.stdout).error.code, 'usage');
+    // A configured classification with a tab in it cannot be written either: the input is at fault, not the tool.
+    assert.throws(() => prepareRecord({ type: 'evidence', title: 'A title', crapDir: 'crap', config: { ...DEFAULT_CONFIG, classifications: ['a\tb'], publishable: [] }, classification: 'a\tb', date: '2026-12-22' }),
+      (e) => e.code === 'usage' && /could not be written: a front-matter value cannot contain a tab/.test(e.message));
+  } finally { store.cleanup(); }
+});
+
+/** Run the CLI in `cwd` with an isolated Git configuration. */
+const runIsolated = (cwd, ...args) => spawnSync(process.execPath, [cli, ...args], { cwd, env: { ...process.env, GIT_CONFIG_GLOBAL: path.join(isolated, 'empty'), GIT_CONFIG_NOSYSTEM: '1' }, encoding: 'utf8' });
+
+test('frontmatter.legacy through the CLI: exit 1 at format 1, and at format 0 exit 0, or 1 with --strict', () => {
+  for (const [config, plain] of [[F1, 1], [{ format: 0 }, 0]]) {
+    const store = makeStore({ config, records: [{ id: 'EV-0101', title: "'Quoted'" }] });
+    try {
+      const r = runIsolated(store.root, 'check', '--json');
+      assert.equal(r.status, plain, r.stdout);
+      assert.deepEqual(JSON.parse(r.stdout).problems.map((p) => [p.code, p.severity, p.line]), [['frontmatter.legacy', plain ? 'error' : 'warning', 4]]);
+      assert.equal(runIsolated(store.root, 'check', '--strict').status, 1);
+      // list and inspect still show the record, read as before.
+      const inspect = runIsolated(store.root, 'inspect', 'EV-0101');
+      assert.match(inspect.stdout, /^title: Quoted$/m);
+      assert.match(inspect.stderr, /\[frontmatter\.legacy\]/);
+    } finally { store.cleanup(); }
+  }
+});
+
+test('an unclosed fence before "## Decision" hides it: binding.digest, and crap accept refuses cleanly', () => {
+  const body = ['# CRAP-0101', '## Problem', 'Text.', '## Human contribution', 'Text.', '## Agent contribution', 'Text.', '## Alternatives', '```', 'Text.',
+    '## Challenges', 'Text.', '## Evidence', 'Text.', '## Decision', 'Text.', '## Consequences', 'Text.', '## Revisions', 'Text.'].join('\n\n');
+  const store = makeStore({ config: F1, records: [
+    { id: 'CRAP-0101', status: 'accepted', authority: 'SIGH-0101', body },
+    { id: 'SIGH-0101', kind: 'acceptance', decides: [`CRAP-0101@sha256:${'0'.repeat(64)}`] },
+  ] });
+  try {
+    const codes = checkRecords(store.crapDir).problems.map((p) => p.code);
+    assert.ok(codes.includes('binding.digest'), codes.join(' '));
+    // Challenges, Evidence, Decision, Consequences and Revisions are inside the fence.
+    assert.equal(codes.filter((c) => c === 'section.missing').length, 5);
+    const r = runIsolated(store.root, 'accept', 'CRAP-0101', '--json');
+    assert.equal(r.status, 2);
+    assert.deepEqual(Object.keys(JSON.parse(r.stdout).error), ['code', 'message']);
+    assert.equal(JSON.parse(r.stdout).error.code, 'usage');
+    assert.match(JSON.parse(r.stdout).error.message, /has no "## Decision" section/);
+    assert.doesNotMatch(r.stdout + r.stderr, /\n\s+at /);
+  } finally { store.cleanup(); }
+});
+
+/** A SIGH record whose front matter is closed by `close`, as text. */
+const sighText = (close, statement = 'Use the cache.') => ['---', 'id: SIGH-0101', 'type: authority', 'title: Owner sets the cache', 'status: active', 'date: 2026-12-20',
+  'classification: public', 'kind: objective', 'by: owner', close, '', '# SIGH-0101', '', '## Statement', '', `> ${statement}`, '', '## Scope', '', 'The cache.', ''].join('\n');
+const SIGH_FILE = 'sigh/SIGH-0101-owner-sets-the-cache.md';
+
+test('history reads an earlier SIGH record closed by "--- " or "----" as earlier versions did, and compares it', () => {
+  for (const close of ['--- ', '----']) {
+    const store = makeStore({ config: F1, records: [{ id: 'SIGH-0101', raw: sighText(close), file: SIGH_FILE }] });
+    try {
+      const git = gitFixture(store.root);
+      assert.equal(git.commit('base').status, 0);
+      assert.equal(git.git('tag', 'base').status, 0);
+      const file = path.join(store.crapDir, ...SIGH_FILE.split('/'));
+      // Only the delimiter corrected: nothing changed.
+      fs.writeFileSync(file, sighText('---'));
+      let r = runIsolated(store.root, 'check', '--since', 'base', '--json', '--strict');
+      assert.equal(r.status, 0, r.stdout);
+      // The Statement edited as well: the SIGH record existed at the revision, so it is history.digest.
+      fs.writeFileSync(file, sighText('---', 'Use no cache.'));
+      r = runIsolated(store.root, 'check', '--since', 'base', '--json');
+      assert.deepEqual(JSON.parse(r.stdout).problems.map((p) => [p.code, p.id]), [['history.digest', 'SIGH-0101']], close);
+    } finally { store.cleanup(); }
+  }
+});
+
+test('history reports an earlier record that no version can read, and does not take its successor for a new record', () => {
+  const V1 = 'Use SQLite.', V2 = 'Use a hosted database.';
+  const acceptance = (text) => ['---', 'id: SIGH-0101', 'type: authority', 'title: Owner accepts the database', 'status: active', 'date: 2026-12-20',
+    'classification: public', 'kind: acceptance', 'by: owner', `decides: [CRAP-0101@${digestOf(normaliseSection(text))}]`, '---', '', '# SIGH-0101', '',
+    '## Statement', '', '> Yes.', '', '## Scope', '', 'The database.', ''].join('\n');
+  const store = makeStore({ config: F1, records: [
+    { id: 'CRAP-0101', status: 'accepted', authority: 'SIGH-0101', sections: { Decision: V1 } },
+    { id: 'SIGH-0101', raw: acceptance(V1).replace('id: SIGH-0101', 'id SIGH-0101'), file: 'sigh/SIGH-0101-owner-accepts-the-database.md' },
+  ] });
+  try {
+    const git = gitFixture(store.root);
+    assert.equal(git.commit('base').status, 0);
+    assert.equal(git.git('tag', 'base').status, 0);
+    // The Decision text and the unreadable SIGH record are rewritten together.
+    fs.writeFileSync(store.paths['CRAP-0101'], fs.readFileSync(store.paths['CRAP-0101'], 'utf8').replace(V1, V2));
+    fs.writeFileSync(path.join(store.crapDir, 'sigh', 'SIGH-0101-owner-accepts-the-database.md'), acceptance(V2));
+    const r = runIsolated(store.root, 'check', '--since', 'base', '--json');
+    const problems = JSON.parse(r.stdout).problems.map((p) => [p.code, p.severity, p.file.replace(/^.*\/crap\//, 'crap/')]);
+    assert.deepEqual(problems, [
+      ['history.unreadable', 'warning', 'crap/sigh/SIGH-0101-owner-accepts-the-database.md'],
+      ['history.decided', 'error', 'crap/decisions/CRAP-0101-a-decision-record.md'],
+    ]);
+    assert.equal(r.status, 1);
   } finally { store.cleanup(); }
 });

@@ -21,7 +21,7 @@ Around the grammar, the schema was lenient. A `date` of `2026-02-31` passed. A `
 
 ## Human contribution
 
-On 20 December 2026 the maintainer was asked whether each field should be allowed only on the record types it belongs to, and whether a file named by its identifier alone, `<ID>.md`, should stay valid. The maintainer chose "Yes, per type", and "Keep ID.md, fix the spec".
+On 20 December 2026 the maintainer was asked whether each field should be allowed only on the record types it belongs to, and whether a file named by its identifier alone, `<ID>.md`, should stay valid. The maintainer chose "Yes, per type (Recommended)", and "Keep ID.md, fix the spec (Recommended)": the options the agents had recommended.
 
 On 21 December 2026, asked whether to start the next fix slices, the maintainer said:
 
@@ -43,11 +43,19 @@ A coordinating AI agent proposed the grammar's outline from an internal review o
 - To keep `key:` followed by `  - item` lines, which the coordinating agent's outline left out. The [convention for lists and merges](../../docs/spec/records.md#lists-and-merges), added in the same round of work, writes one list entry per line so that parallel branches change different lines, and needs that form. It is for the maintainer to confirm.
 - That every line earlier versions read and the grammar does not is read as they read it and reported, not only single quotes, comments and `''`: also blank lines, freer spacing such as `[a,b]` and `key:  value`, an empty `key:`, a backslash that is not an escape, a tab, and a value that starts with a YAML indicator. Only lines that no version read are `parse.frontmatter`. So a store of format 0 that passed before still loads, with warnings, and a value is never silently read another way.
 - That `''` in single quotes stays two quotes, as earlier versions read it, rather than one, as YAML reads it, because changing it would silently change stored values. The message says so.
-- That the format number does not change. Each line of the grammar reads as the specification of format 1 read it, as YAML, and as earlier versions of the tool read it, except a double-quoted value with `\"` or `\\`, where they kept the backslashes. No record they wrote holds one.
+- That the format number stays 1 for now. Each line of the grammar reads as the specification of format 1 read it, as YAML, and as earlier versions of the tool read it, except a double-quoted value with `\"` or `\\`, where they keep the backslashes. No record they wrote holds one. Whether this raises the format is left to the maintainer, below.
+- That a key may hold digits after its first letter, as the earlier parser allowed, where the coordinating agent's outline said lower-case letters and underscores. No field has a digit; the choice keeps a later field with one reported by name as an unknown field, not as unreadable front matter.
 - That field scoping is in the schema, as `propertyNames` in each type's clause, applies in every format, like the rules of authority over time, and reports `schema.invalid` naming the type. `authority.placement` was removed, and `decides`, `revoked_by` and `revocation` on records of other types are no longer reported twice, because the schema now reports them. The schema reports one problem per field. Each type's clause now applies only to a record that has a `type`.
 - That a `date` is checked with `format: "date"`, which the tool asserts, and that the tool refuses a `format` it does not implement and an `additionalProperties` other than `false`. Patterns are matched with Unicode semantics. Lengths were already counted in code points.
 - That the section check uses the heading scanner of the decision digest, so a heading inside a fence is not a section, and a fence that is never closed runs to the end of the body and hides the sections after it. The redaction check of public stores keeps its own, opposite treatment of an unclosed fence, so that it misses no marker.
 - That the templates quote their `{{id}}`, `{{title}}` and `{{date}}` placeholders, which the grammar does not allow as plain values.
+
+After an independent review by another AI agent, the coordinating agent asked for these corrections, which the implementing agent made:
+
+- A title with U+FFFE or U+FFFF, which the grammar cannot hold, stopped `crap new` with an `internal` error. Titles refuse both, and the writer turns any value it cannot write into a usage error.
+- `check --since` dropped an earlier record that the grammar could not read, such as one closed by `--- `, so a SIGH record there counted as added and escaped the history rules. An earlier record is now read as earlier versions read it, and one that no version reads is reported as `history.unreadable`, and its successor at the same path is not taken for a new record.
+- A plain value with a space other than U+0020 at an end, such as U+00A0 or U+3000, was read with it, where earlier versions removed it. Such a value is now outside the grammar, so it is read as before and reported. A test compares the two parsers on 20,000 generated documents, with the earlier parser kept as a fixture.
+- A field outside its type is reported as such before anything wrong with its value. The hint for an empty legacy list item is to remove the line.
 
 The reasoning here is the agents', not the maintainer's.
 
@@ -76,6 +84,8 @@ No EV record. Observed by the implementing agent and not yet checked by a human,
 - 31 February, 29 February in leap and other years, and month 13;
 - headings inside backtick, tilde and unclosed fences;
 - every field of each type on every other type, and an unknown field;
+- a comparison with the parser before the grammar, kept unchanged as a fixture from commit `71c517e`, over 20,000 generated documents with no backslash: every document that either parser reads, both read, with the same values. Non-ASCII spaces at the ends of a value, and the documented change for backslashes, are tested on their own;
+- an earlier SIGH record closed by `--- ` or `----`, read by `check --since` and compared; and an earlier record no version reads, reported, while the decision rewritten with it still fails `history.decided`;
 - a property test of 5,000 generated values with quotes, backslashes, colons, `#`, brackets, commas, leading dashes, Unicode and emoji with the zero-width joiner, each read back as the same value in the grammar, and of 2,000 generated titles through `crap new`;
 - a SIGH record in single quotes, with a comment, rewritten in the grammar and checked with `check --since` against the commit before: no history problem.
 
@@ -83,7 +93,7 @@ Every record in this store and the example project, 55 in all, and the five temp
 
 ## Decision
 
-Records keep their front matter in CRAP's own grammar, defined in [records](../../docs/spec/records.md#front-matter), in place of a subset of YAML. A value is plain, or in double quotes with `\"` and `\\` as the only escapes. A list is written between brackets, or as `  - item` lines after `key:`. Duplicate keys are an error. The delimiters are lines of exactly `---`. A line in the looser form that earlier versions read is read as they read it, and reported as `frontmatter.legacy`: a warning in a store of format 0 and an error from format 1. The store format is unchanged.
+Records keep their front matter in CRAP's own grammar, defined in [records](../../docs/spec/records.md#front-matter), in place of a subset of YAML. A value is plain, or in double quotes with `\"` and `\\` as the only escapes. A list is written between brackets, or as `  - item` lines after `key:`. Duplicate keys are an error. The delimiters are lines of exactly `---`. A line in the looser form that earlier versions read is read as they read it, and reported as `frontmatter.legacy`: a warning in a store of format 0 and an error from format 1. The store format stays 1 until the maintainer decides whether the change to backslashes raises it.
 
 The schema lists the fields each record type may have, and any other field is an error that names the type. A reader refuses a field it does not know. A `date` exists in the calendar. A heading inside a code fence is not a section. A file named `<ID>.md` stays valid.
 
@@ -99,7 +109,8 @@ Left for the maintainer:
 
 - Keeping the `  - item` form, against the coordinating agent's outline.
 - Reading every earlier construct as before, with a warning or error, rather than only single quotes and comments.
-- Keeping the format number.
+- The store format. Keeping format 1 contradicts the rule in the [specification's changes](../../docs/spec/README.md#changes-in-02) that the format rises when an older reader would misread the store: an earlier version shows `\"` and `\\` literally in a value that this writer escapes, such as a title with a quote in it. The options are to raise the format to 2, so that earlier versions refuse such a store, or to keep format 1 with the exception documented. This is an open question for the maintainer. The code stays at format 1.
+- That a key may hold digits.
 - The removal of `authority.placement`, whose cases are now `schema.invalid`.
 - That an unclosed code fence hides the sections after it.
 

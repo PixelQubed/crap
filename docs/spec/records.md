@@ -85,7 +85,7 @@ vchar       = %x20-7E / %xA0-2027 / %x202A-D7FF / %xE000-FEFE / %xFF00-FFFD / %x
 
 A plain value:
 
-1. does not start or end with a space;
+1. does not start or end with white space: U+0020 or another space separator (Unicode category Zs), such as U+00A0 or U+3000;
 2. does not start with any of `-` `?` `:` `,` `[` `]` `{` `}` `#` `&` `*` `!` `|` `>` `'` `"` `%` `@` and `` ` ``;
 3. does not end with `:`;
 4. does not contain `: ` (a colon and a space) or ` #` (a space and a number sign);
@@ -102,8 +102,11 @@ Nothing else is front matter: no single quotes, comments, blank lines, multi-lin
 - a blank line, or a line whose first character other than white space is `#`, is ignored;
 - a list item is a line of white space, `-`, white space and the item;
 - a field is the key, `:`, white space and the value, or the key and `:` alone, which starts a list, empty if no item follows;
-- a value or item has the white space at either end removed, and then one pair of matching outer quotes, `"` or `'`, with nothing inside them read as an escape, so `'It''s'` is `It''s`;
-- a value that starts with `[` and ends with `]` is a list: the text between them is split at each comma outside a run of text between matching quotes, each part is read as a value is, and empty parts are left out.
+- a value or item has the white space at either end removed, of any kind, such as U+00A0, and then one pair of matching outer quotes, `"` or `'`, with nothing inside them read as an escape, so `'It''s'` is `It''s`;
+- a value that starts with `[` and ends with `]` is a list: the text between them is split at each comma outside a run of text between matching quotes, each part is read as a value is, and empty parts are left out. A value that starts with `[` and does not end with `]` has never been read, by earlier versions or by this one;
+- the front matter ended at the first later line that starts with `---`, such as `--- ` or `----`. A record in that form cannot be read now, but `crap check --since` reads one from an earlier revision as those versions did ([history](governance.md#history)).
+
+Every other line in the grammar is read as those versions read it, with one exception: they kept `\"` and `\\` in a double-quoted value as written, and the grammar reads them as a quote and a backslash. Such a line is in the grammar, so it is not reported. No record those versions wrote has one, since their writer used single quotes for a value with a quote or a backslash.
 
 Such a line is rewritten in the grammar by writing its value as above. A line in neither form makes the record unreadable (`parse.frontmatter`).
 
